@@ -1,4 +1,8 @@
-
+import {
+  UserRound,
+  Mail,
+  LockKeyhole,
+} from "lucide-react";
 import { useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { ArrowRight, LoaderCircle } from "lucide-react";
@@ -15,6 +19,7 @@ export default function Register() {
     fullName: "",
     email: "",
     password: "",
+    confirmPassword: "",
   });
 
   const [errors, setErrors] = useState({});
@@ -32,6 +37,9 @@ export default function Register() {
     setErrors((prev) => ({
       ...prev,
       [name]: "",
+      ...(name === "password" || name === "confirmPassword"
+        ? { confirmPassword: "" }
+        : {}),
     }));
 
     setMessage("");
@@ -64,6 +72,10 @@ export default function Register() {
       new TextEncoder().encode(formData.password).length > 72
     ) {
       newErrors.password = "Password is too long.";
+    }
+
+    if (formData.password !== formData.confirmPassword) {
+      newErrors.confirmPassword = "Passwords do not match.";
     }
 
     setErrors(newErrors);
@@ -123,7 +135,7 @@ export default function Register() {
   };
 
   return (
-    <AuthLayout>
+    <AuthLayout variant="register">
 
       <h1 className="font-display text-4xl
         leading-tight text-heading">
@@ -134,30 +146,6 @@ export default function Register() {
         Create an account for a more considered
         kind of shopping.
       </p>
-
-      {/* Google registration */}
-      <button
-        type="button"
-        onClick={() =>
-          toast("Google authentication coming soon.")
-        }
-        className="mt-8 h-12 w-full rounded-md
-          bg-soft-green px-4 text-left text-sm
-          font-medium hover:bg-cream"
-      >
-        Continue with Google
-      </button>
-
-      {/* Divider */}
-      <div className="my-7 flex items-center gap-3">
-        <div className="h-px flex-1 bg-border" />
-
-        <span className="text-xs text-muted">
-          or use your email
-        </span>
-
-        <div className="h-px flex-1 bg-border" />
-      </div>
 
       {/* Registration form */}
       <form
@@ -174,6 +162,7 @@ export default function Register() {
           onChange={handleChange}
           error={errors.fullName}
           autoComplete="name"
+          icon={UserRound}
           required
         />
 
@@ -186,6 +175,12 @@ export default function Register() {
           onChange={handleChange}
           error={errors.email}
           autoComplete="email"
+          success={
+  /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(
+    formData.email
+  ) && !errors.email
+}
+          icon={Mail}
           required
         />
 
@@ -193,12 +188,27 @@ export default function Register() {
           label="Password"
           name="password"
           type="password"
-          placeholder="Create a password · 8+ characters"
+          placeholder="Create a password using 8+ characters"
           value={formData.password}
           onChange={handleChange}
           error={errors.password}
           helperText="Use at least 8 characters, including a number."
           autoComplete="new-password"
+          icon={LockKeyhole}
+          required
+        />
+
+        <InputField
+          label="Confirm Password"
+          name="confirmPassword"
+          type="password"
+          placeholder="Re-enter your password"
+          value={formData.confirmPassword}
+          onChange={handleChange}
+          error={errors.confirmPassword}
+          helperText="Re-enter your password for confirmation."
+          autoComplete="new-password"
+          icon={LockKeyhole}
           required
         />
 
