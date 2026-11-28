@@ -1,5 +1,6 @@
 
 import { useState } from "react";
+import { Mail, LockKeyhole } from "lucide-react";
 import {
   Link,
   useNavigate,
@@ -122,7 +123,7 @@ export default function Login() {
   };
 
   return (
-    <AuthLayout>
+    <AuthLayout variant="login">
 
       <h1 className="font-display text-4xl
         leading-tight text-heading">
@@ -133,7 +134,7 @@ export default function Login() {
         Your next favorite thing is waiting for you.
       </p>
 
-      {/* Google login */}
+      {/* Google login
       <button
         type="button"
         onClick={() =>
@@ -147,7 +148,7 @@ export default function Login() {
       </button>
 
       {/* Divider */}
-      <div className="my-7 flex items-center gap-3">
+      {/* <div className="my-7 flex items-center gap-3">
 
         <div className="h-px flex-1 bg-border" />
 
@@ -157,7 +158,7 @@ export default function Login() {
 
         <div className="h-px flex-1 bg-border" />
 
-      </div>
+      </div> */}
 
       {/* Login form */}
       <form
@@ -175,6 +176,12 @@ export default function Login() {
           onChange={handleChange}
           error={errors.email}
           autoComplete="email"
+          success={
+  /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(
+    formData.email
+  ) && !errors.email
+}
+          icon={Mail}
           required
         />
 
@@ -187,6 +194,7 @@ export default function Login() {
           onChange={handleChange}
           error={errors.password}
           autoComplete="current-password"
+          icon={LockKeyhole}
           required
         />
 
