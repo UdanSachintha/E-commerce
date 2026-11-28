@@ -1,0 +1,172 @@
+@import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Playfair+Display:wght@400;500;600&display=swap');
+
+@import "tailwindcss";
+
+@theme {
+  --color-primary: #1F483A;
+  --color-heading: #1D392F;
+  --color-background: #F8F7F4;
+  --color-cream: #E8E5DC;
+  --color-soft-green: #E8EEE5;
+  --color-muted: #737D76;
+  --color-border: #DCDDD7;
+
+  --font-sans: "Inter", sans-serif;
+  --font-display: "Playfair Display", serif;
+}
+
+html {
+  scroll-behavior: smooth;
+}
+
+body {
+  margin: 0;
+  min-width: 320px;
+  font-family: "Inter", sans-serif;
+  background-color: #F8F7F4;
+  color: #1D392F;
+  -webkit-font-smoothing: antialiased;
+}
+
+button {
+  cursor: pointer;
+}
+
+button, a, input {
+  transition: all 0.2s ease;
+}
+
+button:focus-visible,
+a:focus-visible {
+  outline: 2px solid #1F483A;
+  outline-offset: 4px;
+}
+
+::selection {
+  background: #1F483A;
+  color: white;
+}
+
+/* Hero slider pagination */
+
+.hero-slider .swiper-pagination {
+  bottom: 28px !important;
+}
+
+.hero-slider .swiper-pagination-bullet {
+  width: 9px;
+  height: 9px;
+  background-color: #ffffff;
+  opacity: 0.5;
+  border-radius: 20px;
+  transition: all 0.3s ease;
+}
+
+.hero-slider .swiper-pagination-bullet-active {
+  width: 30px;
+  background-color: #ffffff;
+  opacity: 1;
+}
+
+/* Mobile adjustments */
+
+@media (max-width: 640px) {
+  .hero-slider .swiper-pagination {
+    bottom: 24px !important;
+  }
+
+  .hero-slider .swiper-pagination-bullet {
+    width: 7px;
+    height: 7px;
+  }
+
+  .hero-slider .swiper-pagination-bullet-active {
+    width: 22px;
+  }
+}
+
+/* Shop by Category scrollbar */
+
+.category-slider .swiper-scrollbar {
+  height: 4px !important;
+  background-color: #e8e5dc;
+  border-radius: 20px;
+  bottom: 8px !important;
+}
+
+.category-slider .swiper-scrollbar-drag {
+  background-color: #1f483a;
+  border-radius: 20px;
+  cursor: grab;
+}
+
+.category-slider .swiper-scrollbar-drag:active {
+  cursor: grabbing;
+}
+
+.category-slider .swiper-slide {
+  height: auto;
+}
+
+/* Accessible keyboard focus */
+button:focus-visible,
+a:focus-visible {
+  outline: 2px solid currentColor;
+  outline-offset: 4px;
+}
+
+/* Smooth selection appearance */
+::selection {
+  background-color: #1f483a;
+  color: #ffffff;
+}
+
+/* Prevent unwanted motion for accessibility */
+@media (prefers-reduced-motion: reduce) {
+  header *,
+  header *::before,
+  header *::after {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+  }
+}
+
+/* ==================================
+   Authentication Input Fields
+================================== */
+
+.auth-input:-webkit-autofill,
+.auth-input:-webkit-autofill:hover,
+.auth-input:-webkit-autofill:focus,
+.auth-input:-webkit-autofill:active {
+  -webkit-box-shadow:
+    0 0 0 1000px #ffffff inset !important;
+
+  -webkit-text-fill-color:
+    #1d392f !important;
+
+  caret-color: #1d392f;
+}
+
+/* Remove the native search clear button */
+.auth-input::-webkit-search-cancel-button {
+  -webkit-appearance: none;
+}
+
+/* Prevent duplicate password visibility
+   controls in supported browsers */
+.auth-input::-ms-reveal {
+  display: none;
+}
+
+/* Improve input focus appearance */
+.auth-input:focus {
+  outline: none;
+}
+
+/* Respect reduced motion preferences */
+@media (prefers-reduced-motion: reduce) {
+  .auth-input {
+    transition: none;
+  }
+}
