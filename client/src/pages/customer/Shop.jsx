@@ -59,12 +59,12 @@ export default function Shop() {
       {/* New arrivals */}
 
       <ShopProductSection
-        subtitle="Fresh in store"
-        title="New Arrivals"
-        description="Discover the latest additions to our thoughtfully curated collection."
-        products={newArrivals}
-        link="/products?sort=newest"
-      />
+  subtitle="Fresh in store"
+  title="New Arrivals"
+  description="Discover the latest additions to our thoughtfully curated collection."
+  products={newArrivals}
+  link="/products?collection=new-arrivals&sort=newest"
+/>
 
       {/* Featured collection */}
 

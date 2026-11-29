@@ -71,12 +71,12 @@ export default function ShopHero() {
           </Link>
 
           <Link
-            to="/products?sort=newest"
-            className="text-sm font-medium
-              text-white/90 hover:underline"
-          >
-            New arrivals
-          </Link>
+  to="/products?collection=new-arrivals&sort=newest"
+  className="text-sm font-medium
+    text-white/90 hover:underline"
+>
+  New arrivals
+</Link>
 
         </div>
 
