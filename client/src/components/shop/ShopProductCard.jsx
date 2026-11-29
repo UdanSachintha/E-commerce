@@ -21,6 +21,8 @@ export default function ShopProductCard({
   const productPath =
     `/products/${product.id}`;
 
+  const inStock = product.stock > 0;
+
   return (
     <article className="group flex h-full
       flex-col overflow-hidden rounded-xl
@@ -118,6 +120,32 @@ export default function ShopProductCard({
           )}
 
         </div>
+
+        {typeof product.stock === "number" && (
+  <div className="mt-3 flex items-center gap-2">
+
+    <span
+      className={`h-2 w-2 rounded-full
+        ${
+          inStock
+            ? "bg-green-600"
+            : "bg-red-500"
+        }`}
+    />
+
+    <span
+      className={`text-xs font-medium
+        ${
+          inStock
+            ? "text-green-700"
+            : "text-red-600"
+        }`}
+    >
+      {inStock ? "In stock" : "Out of stock"}
+    </span>
+
+  </div>
+)}
 
         <div className="mt-auto pt-5">
 
