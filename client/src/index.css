@@ -170,3 +170,36 @@ a:focus-visible {
     transition: none;
   }
 }
+
+/* =========================
+   Customer Shopping Layout
+========================= */
+
+#shop-content {
+  min-width: 0;
+}
+
+/* Text selection */
+
+::selection {
+  background-color: #1f483a;
+  color: #ffffff;
+}
+
+/* Keyboard navigation */
+
+#shop-content a:focus-visible,
+#shop-content button:focus-visible {
+  outline: 2px solid #1f483a;
+  outline-offset: 4px;
+}
+
+/* Respect reduced-motion preferences */
+
+@media (prefers-reduced-motion: reduce) {
+  #shop-content *,
+  #shop-content *::before,
+  #shop-content *::after {
+    scroll-behavior: auto !important;
+  }
+}
