@@ -18,6 +18,7 @@ import Home from "./pages/customer/Home";
 import Shop from "./pages/customer/Shop";
 import Account from "./pages/customer/Account";
 import Products from "./pages/customer/Products";
+import ProductDetails from "./pages/customer/ProductDetails";
 
 // Admin pages
 import AdminDashboard from "./pages/admin/AdminDashboard";
@@ -152,9 +153,9 @@ export default function App() {
 />
 
           <Route
-            path="/products/:id"
-            element={<ComingSoon title="Product Details" />}
-          />
+  path="/products/:id"
+  element={<ProductDetails />}
+/>
 
           <Route
             path="/cart"

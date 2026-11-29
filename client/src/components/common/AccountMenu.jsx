@@ -22,6 +22,8 @@ export default function AccountMenu() {
 
   const [open, setOpen] = useState(false);
   const [loggingOut, setLoggingOut] = useState(false);
+  const [confirmingLogout, setConfirmingLogout] =
+    useState(false);
 
   // Close dropdown when clicking outside
   useEffect(() => {
@@ -63,36 +65,83 @@ export default function AccountMenu() {
     };
   }, []);
 
-  const handleLogout = async () => {
+  const performLogout = async () => {
     if (loggingOut) return;
-
     setLoggingOut(true);
 
     try {
-      await logout();
-
-      setOpen(false);
+      await logout(() => {
+        setOpen(false);
+        navigate("/", {
+          replace: true,
+          flushSync: true,
+        });
+      });
 
       toast.success("Signed out successfully.");
-
-      navigate("/login", { replace: true });
-
-    } catch {
+    } catch (error) {
       toast.error(
-        "Unable to sign out. Please try again."
+        error.response?.data?.message ||
+        "Unable to log out. Please try again."
       );
     } finally {
       setLoggingOut(false);
     }
   };
 
-  if (loading) {
-    return (
-      <div className="h-9 w-9 animate-pulse
-        rounded-full bg-soft-green" />
-    );
-  }
+  const handleLogout = () => {
+    if (loggingOut || confirmingLogout) return;
 
+    setConfirmingLogout(true);
+
+    toast.custom(
+      (toastItem) => (
+        <div
+          role="status"
+          className="w-full max-w-sm rounded-xl
+            border border-border bg-white p-4
+            text-heading shadow-lg"
+        >
+          <p className="text-sm font-medium">
+            Are you sure you want to sign out?
+          </p>
+
+          <div className="mt-3 flex justify-end gap-2">
+            <button
+              type="button"
+              onClick={() => {
+                toast.dismiss(toastItem.id);
+                setConfirmingLogout(false);
+              }}
+              className="rounded-md border
+                border-border px-3 py-2 text-sm
+                hover:bg-soft-green"
+            >
+              Cancel
+            </button>
+
+            <button
+              type="button"
+              onClick={() => {
+                toast.dismiss(toastItem.id);
+                setConfirmingLogout(false);
+                void performLogout();
+              }}
+              className="rounded-md bg-red-600
+                px-3 py-2 text-sm text-white
+                hover:bg-red-700"
+            >
+              Sign out
+            </button>
+          </div>
+        </div>
+      ),
+      {
+        duration: Infinity,
+        position: "top-right",
+      }
+    );
+  };
   // Guest user
   if (!user) {
     return (
@@ -214,7 +263,7 @@ export default function AccountMenu() {
 
             <button
               type="button"
-              disabled={loggingOut}
+              disabled={loggingOut || confirmingLogout}
               onClick={handleLogout}
               className="flex w-full items-center gap-3
                 rounded-md px-3 py-3 text-left
