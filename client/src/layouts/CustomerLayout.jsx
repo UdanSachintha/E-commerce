@@ -1,7 +1,7 @@
 
 import { Outlet } from "react-router-dom";
 
-import Navbar from "../components/common/Navbar";
+import ShopNavbar from "../components/shop/ShopNavbar";
 
 import ShopContainer from
   "../components/shop/ShopContainer";
@@ -29,7 +29,7 @@ export default function CustomerLayout() {
 
       {/* Customer navigation */}
 
-      <Navbar />
+      <ShopNavbar />
 
       {/* Main shopping content */}
 
