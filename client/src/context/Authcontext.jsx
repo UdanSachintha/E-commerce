@@ -55,11 +55,12 @@ export function AuthProvider({ children }) {
   };
 
   // Logout
-  const logout = async () => {
+  const logout = async (onSuccess) => {
     const data = await logoutUser();
 
+    onSuccess?.();
     setUser(null);
-    setSessionError("");
+    setSessionError("null");
 
     return data;
   };
