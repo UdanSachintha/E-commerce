@@ -1,5 +1,12 @@
+import { Link } from "react-router-dom";
+
+import { ArrowUpRight } from "lucide-react";
+
+import AnalyticsOverview from
+  "../../components/admin/analytics/AnalyticsOverview";
 
 import { useState } from "react";
+
 
 import useAuth from "../../hooks/useAuth";
 
@@ -22,6 +29,7 @@ import {
   dashboardData,
   currentStoreData,
 } from "../../data/adminDashboardData";
+
 
 export default function Dashboard() {
   const { user } = useAuth();
@@ -128,6 +136,59 @@ export default function Dashboard() {
         data={selectedData}
         storeData={currentStoreData}
       />
+
+
+{/* Sales analytics */}
+
+<section>
+
+  <div className="mb-5 flex
+    flex-wrap items-center
+    justify-between gap-4">
+
+    <div>
+
+      <h2 className="text-xl
+        font-semibold text-heading">
+
+        Sales Analytics
+
+      </h2>
+
+      <p className="mt-1.5
+        text-sm text-muted">
+
+        Explore sales trends and
+        business performance.
+
+      </p>
+
+    </div>
+
+    <Link
+      to="/admin/analytics"
+      className="inline-flex items-center
+        gap-2 rounded-lg
+        border border-[#E2E7E2]
+        bg-white px-4 py-2.5
+        text-xs font-medium
+        text-primary transition-colors
+        hover:bg-soft-green
+        sm:text-sm"
+    >
+
+      View Full Analytics
+
+      <ArrowUpRight size={16} />
+
+    </Link>
+
+  </div>
+
+  <AnalyticsOverview period={period} />
+
+</section>
+
 
       {/* Quick management modules */}
 
