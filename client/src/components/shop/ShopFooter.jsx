@@ -80,7 +80,7 @@ const footerGroups = [
     ],
   },
   {
-    title: "Nuvora",
+    title: "Velora",
     links: [
       {
         label: "Our Story",
@@ -246,7 +246,7 @@ export default function ShopFooter() {
               sm:justify-between"
           >
             <p>
-              © {new Date().getFullYear()} Nuvora.
+              © {new Date().getFullYear()} Velora
               All rights reserved.
             </p>
 

@@ -1,0 +1,58 @@
+export const furnitureCategories = [
+  {
+    id: 1,
+    name: "Sofas",
+    slug: "sofas",
+    image: "/images/categories/sofas.jpg",
+    description: "Comfort meets style",
+  },
+  {
+    id: 2,
+    name: "Beds",
+    slug: "beds",
+    image: "/images/categories/beds.jpg",
+    description: "Rest beautifully",
+  },
+  {
+    id: 3,
+    name: "Chairs",
+    slug: "chairs",
+    image: "/images/categories/chairs.jpg",
+    description: "Take a seat",
+  },
+  {
+    id: 4,
+    name: "Tables",
+    slug: "tables",
+    image: "/images/categories/tables.jpg",
+    description: "Gather together",
+  },
+  {
+    id: 5,
+    name: "Wardrobes",
+    slug: "wardrobes",
+    image: "/images/categories/wardrobes.jpg",
+    description: "Organize in style",
+  },
+  {
+    id: 6,
+    name: "TV Units",
+    slug: "tv-units",
+    image: "/images/categories/tv-units.jpg",
+    description: "Elevate your space",
+  },
+  {
+    id: 7,
+    name: "Office Desks",
+    slug: "office-desks",
+    image: "/images/categories/office-desks.jpg",
+    description: "Work with purpose",
+  },
+  {
+    id: 8,
+    name: "Home Decor",
+    slug: "decor",
+    image: "/images/categories/decor.jpg",
+    description: "The finishing touch",
+  },
+];
