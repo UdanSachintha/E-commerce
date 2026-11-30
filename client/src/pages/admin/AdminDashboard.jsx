@@ -25,6 +25,15 @@ import StoreHealth from
 import QuickManagement from
   "../../components/admin/dashboard/QuickManagement";
 
+import StoreOperations from
+  "../../components/admin/dashboard/StoreOperations";
+
+import { adminInventory } from
+  "../../data/adminInventoryData";
+
+import { getInventorySummary } from
+  "../../utils/inventoryUtils";
+
 import {
   dashboardData,
   currentStoreData,
@@ -45,6 +54,9 @@ export default function Dashboard() {
     user?.fullName
       ?.trim()
       .split(/\s+/)[0] || "Administrator";
+
+  const inventorySummary =
+  getInventorySummary(adminInventory);
 
   return (
     <div className="w-full
@@ -189,7 +201,7 @@ export default function Dashboard() {
 
 </section>
 
-
+<StoreOperations />
       {/* Quick management modules */}
 
       <QuickManagement />
