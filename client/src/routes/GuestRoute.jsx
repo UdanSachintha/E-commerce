@@ -1,20 +1,25 @@
-import { Navigate } from "react-router-dom";
+
+import { Navigate, Outlet } from "react-router-dom";
 import { LoaderCircle } from "lucide-react";
+
 import useAuth from "../hooks/useAuth";
+import { getAuthRedirect } from "../utils/authRedirect";
 
 export default function GuestRoute({ children }) {
   const { user, loading } = useAuth();
 
   if (loading) {
     return (
-      <div className="flex min-h-[70vh]
-        items-center justify-center">
-
+      <div
+        role="status"
+        className="flex min-h-screen
+          items-center justify-center
+          bg-background"
+      >
         <LoaderCircle
-          size={32}
+          size={38}
           className="animate-spin text-primary"
         />
-
       </div>
     );
   }
@@ -22,11 +27,11 @@ export default function GuestRoute({ children }) {
   if (user) {
     return (
       <Navigate
-        to={user.role === "admin" ? "/admin" : "/"}
+        to={getAuthRedirect(user)}
         replace
       />
     );
   }
 
-  return children;
+  return children ?? <Outlet />;
 }

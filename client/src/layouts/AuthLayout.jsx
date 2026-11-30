@@ -1,56 +1,81 @@
 
-export default function AuthLayout({ children }) {
+import { motion, useReducedMotion } from "framer-motion";
+
+import AuthHeader from "../components/auth/AuthHeader";
+import AuthImagePanel from "../components/auth/AuthImagePanel";
+
+export default function AuthLayout({
+  children,
+  variant = "login",
+}) {
+  const reduceMotion = useReducedMotion();
+
   return (
-    <main className="mx-auto grid max-w-[1600px]
-      gap-8 p-5 md:p-8 lg:grid-cols-2">
+    <div
+      className="flex min-h-dvh flex-col
+        bg-background"
+    >
 
-      {/* Left image section */}
-      <div className="relative hidden h-[600px] self-start
-        overflow-hidden rounded-lg lg:block">
+      {/* Minimal authentication header */}
+      <AuthHeader />
 
-        <img
-          src="/src/assets/auth-interior.jpg"
-          alt="A warm and welcoming home interior"
-          className="absolute inset-0 h-full w-full
-            object-cover"
-        />
+      {/* Main authentication content */}
+      <main
+        className="mx-auto grid w-full
+          max-w-[1600px] flex-1
+          grid-cols-1 gap-8
+          px-5 py-6
+          sm:px-8
+          lg:grid-cols-2
+          lg:gap-10 lg:px-8 lg:py-8
+          xl:gap-16 xl:px-10"
+      >
 
-        {/* Promotional content */}
-        <div className="absolute bottom-7 left-7
-          right-7 rounded-lg bg-primary p-7
-          text-white">
+        {/* Left side - Furniture image */}
+        <AuthImagePanel variant={variant} />
 
-          <h2 className="font-display text-3xl
-            leading-snug xl:text-4xl">
+        {/* Right side - Authentication form */}
+        <section
+          className="flex min-w-0 items-center
+            justify-center py-6 lg:py-10"
+        >
 
-            A little more home.
-            <br />
-            A little more you.
+          <motion.div
+            key={variant}
+            initial={
+              reduceMotion
+                ? false
+                : { opacity: 0, y: 25 }
+            }
+            animate={{
+              opacity: 1,
+              y: 0,
+            }}
+            transition={{
+              duration: reduceMotion ? 0 : 0.65,
+              delay: reduceMotion ? 0 : 0.15,
+              ease: "easeOut",
+            }}
+            className="w-full max-w-[480px]"
+          >
 
-          </h2>
+            {children}
 
-          <p className="mt-5 text-sm
-            leading-relaxed text-white/80">
+          </motion.div>
 
-            Thoughtful pieces. Meaningful spaces.
-            Welcome to forma.
+        </section>
 
-          </p>
+      </main>
 
-        </div>
+      {/* Minimal authentication footer */}
+      <footer
+        className="px-5 py-5 text-center
+          text-xs text-muted"
+      >
+        &copy; {new Date().getFullYear()} Velora
+        All rights reserved.
+      </footer>
 
-      </div>
-
-      {/* Right form section */}
-      <section className="flex items-center justify-center
-        px-2 py-8 md:px-8 lg:min-h-[600px] lg:py-0">
-
-        <div className="w-full max-w-[520px]">
-          {children}
-        </div>
-
-      </section>
-
-    </main>
+    </div>
   );
 }
