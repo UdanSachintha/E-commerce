@@ -1,14 +1,36 @@
-import Hero from "../../components/customer/Hero";
-import BestSellers from "../../components/customer/BestSellers";
+import HeroSlider from
+  "../../components/customer/HeroSlider";
+
+import ServiceHighlights from
+  "../../components/customer/ServiceHighlights";
+
+import ShopByRoom from
+  "../../components/customer/ShopByRoom";
+
+import ShopByCategory from
+  "../../components/customer/ShopByCategory";
+
+import FeaturedProducts from
+  "../../components/customer/FeaturedProducts";
+
+import ProductCollections from
+  "../../components/customer/ProductCollections";
 
 export default function Home() {
   return (
-    <main className="mx-auto max-w-[1600px]
-      px-4 py-6 md:px-10">
+    <main>
 
-      <Hero />
+      <HeroSlider />
 
-      <BestSellers />
+      <ServiceHighlights />
+
+      <ShopByRoom />
+
+      <ShopByCategory />
+
+      <FeaturedProducts />
+
+      <ProductCollections />
 
     </main>
   );
