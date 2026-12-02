@@ -38,7 +38,7 @@ import {
 
 import formatCurrency from "../../utils/formatCurrency";
 
-import ShopProductCard from "../../components/shop/ShopProductCard";
+import ShopProductCard from "../../components/common/ShopProductCard";
 
 export default function Products() {
   const reduceMotion = useReducedMotion();

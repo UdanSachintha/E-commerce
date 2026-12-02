@@ -7,11 +7,11 @@ import {
 } from "lucide-react";
 
 import DashboardPeriodFilter from
-  "../../components/admin/dashboard/DashboardPeriodFilter";
+  "../../components/admin/DashboardPeriodFilter";
 
 
 import AnalyticsOverview from
-  "../../components/admin/analytics/AnalyticsOverview";
+  "../../components/admin/AnalyticsCharts";
 
 import { dashboardData } from
   "../../data/adminDashboardData";
@@ -23,7 +23,7 @@ import {
   CircleCheck,
 } from "lucide-react";
 
-import StatCard from "../../components/admin/dashboard/StatCard";
+import StatCard from "../../components/admin/StatCard";
 
 import formatCurrency from "../../utils/formatCurrency";
 

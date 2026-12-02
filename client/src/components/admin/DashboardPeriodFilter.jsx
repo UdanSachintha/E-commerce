@@ -1,11 +1,5 @@
-
-import {
-  CalendarDays,
-  ChevronDown,
-} from "lucide-react";
-
-import { dashboardPeriods } from
-  "../../../data/adminDashboardData";
+import { CalendarDays, ChevronDown } from "lucide-react";
+import { dashboardPeriods } from "../../data/adminDashboardData";
 
 export default function DashboardPeriodFilter({
   value,

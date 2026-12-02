@@ -1,13 +1,5 @@
-
 import { Link } from "react-router-dom";
-
-import {
-  ArrowUpRight,
-  TrendingUp,
-  TrendingDown,
-  Minus,
-} from "lucide-react";
-
+import { ArrowUpRight, TrendingUp, TrendingDown, Minus } from "lucide-react";
 import { motion } from "framer-motion";
 
 export default function StatCard({

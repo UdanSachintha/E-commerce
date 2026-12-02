@@ -1,27 +1,66 @@
-
-import { useEffect, useState } from "react";
-
-import {
-  Link,
-  useNavigate,
-  useSearchParams,
-} from "react-router-dom";
-
-import { ArrowLeft } from "lucide-react";
-
-import {
-  motion,
-  useReducedMotion,
-} from "framer-motion";
-
+import { useState, useEffect } from "react";
+import { Link, useNavigate, useSearchParams } from "react-router-dom";
+import { ArrowLeft, LayoutDashboard, UserRound, Package, Heart, MapPin, ShieldCheck, LogOut, ChevronRight, LoaderCircle, ArrowRight, Mail, ShoppingBag, Phone, Pencil, Save, Info, Plus, X, LockKeyhole, ExternalLink } from "lucide-react";
+import { motion, useReducedMotion } from "framer-motion";
 import toast from "react-hot-toast";
-
 import useAuth from "../../hooks/useAuth";
+import InputField from "../../components/common/InputField";
 
+function AccountAvatar({
+  user,
+  size = "large",
+}) {
+  const [failedImage, setFailedImage] =
+    useState(null);
 
+  const initials = (user?.fullName || "Customer")
+    .trim()
+    .split(/\s+/)
+    .slice(0, 2)
+    .map((name) => name.charAt(0))
+    .join("")
+    .toUpperCase();
 
+  const sizes = {
+    small: "h-10 w-10 text-sm",
+    medium: "h-14 w-14 text-lg",
+    large: "h-20 w-20 text-2xl",
+  };
 
+  const showImage =
+    user?.avatar &&
+    failedImage !== user.avatar;
 
+  return (
+    <div
+      className={`flex shrink-0 items-center
+        justify-center overflow-hidden
+        rounded-full bg-soft-green
+        font-semibold text-primary
+        ${sizes[size] || sizes.large}`}
+    >
+
+      {showImage ? (
+
+        <img
+          src={user.avatar}
+          alt={`${user.fullName || "Customer"} profile`}
+          referrerPolicy="no-referrer"
+          onError={() =>
+            setFailedImage(user.avatar)
+          }
+          className="h-full w-full object-cover"
+        />
+
+      ) : (
+
+        initials
+
+      )}
+
+    </div>
+  );
+}
 
 const validTabs = [
   "overview",
@@ -30,44 +69,19 @@ const validTabs = [
   "security",
 ];
 
-import {
-  LayoutDashboard,
-  UserRound,
-  Package,
-  Heart,
-  MapPin,
-  ShieldCheck,
-  LogOut,
-  ChevronRight,
-  LoaderCircle,
-} from "lucide-react";
 
-import AccountAvatar from "../../components/account/AccountAvatar";
 
-import {
-  ArrowRight,
-  Mail,
-  ShoppingBag,
-} from "lucide-react";
 
-import {
-  Phone,
-  Pencil,
-  Save,
-  Info,
-} from "lucide-react";
 
-import InputField from "../../components/common/InputField";
 
-import {
-  Plus,
-  X,
-} from "lucide-react";
 
-import {
-  LockKeyhole,
-  ExternalLink,
-} from "lucide-react";
+
+
+
+
+
+
+
 
 export default function Account() {
   const { user, logout, loading } =
@@ -327,7 +341,6 @@ const menuItems = [
     path: "/account?tab=security",
   },
 ];
-
 function AccountSidebar({
   user,
   activeTab,
@@ -493,7 +506,6 @@ const quickLinks = [
     path: "/account?tab=security",
   },
 ];
-
 function AccountOverview({
   user,
 }) {
@@ -811,7 +823,6 @@ function AccountOverview({
     </div>
   );
 }
-
 function PersonalDetails({
   user,
 }) {
@@ -1122,7 +1133,6 @@ const initialAddress = {
   country: "Sri Lanka",
   isDefault: false,
 };
-
 function AddressManagement() {
   const [showForm, setShowForm] =
     useState(false);
@@ -1637,7 +1647,6 @@ function AddressManagement() {
     </section>
   );
 }
-
 function AccountSecurity({
   user,
 }) {

@@ -1,63 +1,87 @@
-
-import { useEffect } from "react";
-
-import {
-  Link,
-  useParams,
-} from "react-router-dom";
-
-import {
-  ArrowLeft,
-  ArrowRight,
-  PackageSearch,
-} from "lucide-react";
-
-import {
-  motion,
-  useReducedMotion,
-} from "framer-motion";
-
-
-
-
-
-import { shopProducts } from
-  "../../data/shopProducts";
-
-import { productDetails } from
-  "../../data/productDetails";
-
-import {
-  useState,
-} from "react";
-
-import {
-  ChevronLeft,
-  ChevronRight,
-  Maximize2,
-  X,
-} from "lucide-react";
-
-import {
-  ShoppingBag,
-  Heart,
-  Truck,
-  ShieldCheck,
-  PackageCheck,
-  Check,
-} from "lucide-react";
-
+import { Minus, Plus, ArrowLeft, ArrowRight, PackageSearch, ChevronLeft, ChevronRight, Maximize2, X, ShoppingBag, Heart, Truck, ShieldCheck, PackageCheck, Check, MessageSquare } from "lucide-react";
+import { useEffect, useState } from "react";
+import { Link, useParams } from "react-router-dom";
+import { motion, useReducedMotion } from "framer-motion";
+import { shopProducts } from "../../data/shopProducts";
+import { productDetails } from "../../data/productDetails";
 import toast from "react-hot-toast";
-
-import QuantitySelector from "../../components/shop/QuantitySelector";
-
 import formatCurrency from "../../utils/formatCurrency";
+import ShopProductCard from "../../components/common/ShopProductCard";
 
-import {
-  MessageSquare,
-} from "lucide-react";
+function QuantitySelector({
+  quantity,
+  stock,
+  onChange,
+}) {
+  const decreaseQuantity = () => {
+    if (quantity > 1) {
+      onChange(quantity - 1);
+    }
+  };
 
-import ShopProductCard from "../../components/shop/ShopProductCard";
+  const increaseQuantity = () => {
+    if (quantity < stock) {
+      onChange(quantity + 1);
+    }
+  };
+
+  return (
+    <div className="flex flex-wrap
+      items-center gap-4">
+
+      <div className="inline-flex items-center
+        overflow-hidden rounded-lg border
+        border-border bg-white">
+
+        <button
+          type="button"
+          onClick={decreaseQuantity}
+          disabled={quantity <= 1 || stock <= 0}
+          aria-label="Decrease quantity"
+          className="flex h-12 w-12
+            items-center justify-center
+            text-primary hover:bg-soft-green
+            disabled:cursor-not-allowed
+            disabled:opacity-30"
+        >
+          <Minus size={18} />
+        </button>
+
+        <span
+          aria-live="polite"
+          className="flex h-12 min-w-12
+            items-center justify-center
+            border-x border-border
+            text-sm font-semibold text-heading"
+        >
+          {quantity}
+        </span>
+
+        <button
+          type="button"
+          onClick={increaseQuantity}
+          disabled={quantity >= stock || stock <= 0}
+          aria-label="Increase quantity"
+          className="flex h-12 w-12
+            items-center justify-center
+            text-primary hover:bg-soft-green
+            disabled:cursor-not-allowed
+            disabled:opacity-30"
+        >
+          <Plus size={18} />
+        </button>
+
+      </div>
+
+      <p className="text-xs text-muted">
+        {stock > 0
+          ? `${stock} items available`
+          : "Currently unavailable"}
+      </p>
+
+    </div>
+  );
+}
 
 export default function ProductDetails() {
   const { id } = useParams();
@@ -223,7 +247,6 @@ export default function ProductDetails() {
     </motion.div>
   );
 }
-
 function ProductGallery({
   product,
 }) {
@@ -455,7 +478,6 @@ function ProductGallery({
     </div>
   );
 }
-
 function ProductInformation({
   product,
 }) {
@@ -834,7 +856,6 @@ const tabs = [
   "Delivery",
   "Reviews",
 ];
-
 function ProductDetailsTabs({
   product,
 }) {
@@ -1068,7 +1089,6 @@ function ProductDetailsTabs({
     </section>
   );
 }
-
 function RelatedProducts({
   product,
 }) {

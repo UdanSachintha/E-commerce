@@ -1,47 +1,66 @@
-
-
-
-
-
-
-
-import { shopProducts } from
-  "../../data/shopProducts";
-
-import {
-  Sun,
-} from "lucide-react";
-
-import {
-  motion,
-  useReducedMotion,
-} from "framer-motion";
-
+import { Link } from "react-router-dom";
+import { ArrowRight, Sun, ShoppingBag, Heart, Package, UserRound, ArrowUpRight } from "lucide-react";
+import { shopProducts } from "../../data/shopProducts";
+import { motion, useReducedMotion } from "framer-motion";
 import useAuth from "../../hooks/useAuth";
+import { furnitureCategories } from "../../data/furnitureCategories";
+import ShopProductCard from "../../components/common/ShopProductCard";
 
-import {
-  Link,
-} from "react-router-dom";
+function ShopSectionHeading({
+  subtitle,
+  title,
+  description,
+  link,
+  linkText = "View all",
+}) {
+  return (
+    <div className="mb-7 flex flex-wrap
+      items-end justify-between gap-4 md:mb-9">
 
-import {
-  ArrowRight,
-} from "lucide-react";
+      <div>
 
-import {
-  ShoppingBag,
-  Heart,
-  Package,
-  UserRound,
-  ArrowUpRight,
-} from "lucide-react";
+        {subtitle && (
+          <p className="mb-2 text-[11px]
+            font-medium uppercase
+            tracking-[0.2em] text-muted">
+            {subtitle}
+          </p>
+        )}
 
-import {
-  furnitureCategories,
-} from "../../data/furnitureCategories";
+        <h2 className="font-serif text-3xl
+          text-heading md:text-4xl">
+          {title}
+        </h2>
 
-import ShopSectionHeading from "../../components/shop/ShopSectionHeading";
+        {description && (
+          <p className="mt-3 max-w-xl
+            text-sm leading-relaxed text-muted">
+            {description}
+          </p>
+        )}
 
-import ShopProductCard from "../../components/shop/ShopProductCard";
+      </div>
+
+      {link && (
+        <Link
+          to={link}
+          className="group flex items-center gap-2
+            text-sm font-medium text-primary
+            hover:underline"
+        >
+          {linkText}
+
+          <ArrowRight
+            size={18}
+            className="transition-transform
+              group-hover:translate-x-1"
+          />
+        </Link>
+      )}
+
+    </div>
+  );
+}
 
 export default function Shop() {
 
@@ -106,7 +125,6 @@ export default function Shop() {
     </div>
   );
 }
-
 function ShopWelcome() {
   const { user } = useAuth();
   const reduceMotion = useReducedMotion();
@@ -162,7 +180,6 @@ function ShopWelcome() {
     </motion.section>
   );
 }
-
 function ShopHero() {
   const reduceMotion = useReducedMotion();
 
@@ -311,7 +328,6 @@ const quickLinks = [
     path: "/account",
   },
 ];
-
 function ShopQuickLinks() {
   const reduceMotion = useReducedMotion();
 
@@ -397,7 +413,6 @@ function ShopQuickLinks() {
     </section>
   );
 }
-
 function ShopCategories() {
   const reduceMotion = useReducedMotion();
 
@@ -489,7 +504,6 @@ function ShopCategories() {
     </section>
   );
 }
-
 function ShopProductSection({
   subtitle,
   title,
@@ -550,7 +564,6 @@ function ShopProductSection({
     </section>
   );
 }
-
 function ShopCollectionBanner() {
   const reduceMotion = useReducedMotion();
 

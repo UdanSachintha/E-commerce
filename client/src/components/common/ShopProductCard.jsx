@@ -1,9 +1,6 @@
-
 import { Link } from "react-router-dom";
 import { ArrowRight } from "lucide-react";
-
-import formatCurrency from
-  "../../utils/formatCurrency";
+import formatCurrency from "../../utils/formatCurrency";
 
 export default function ShopProductCard({
   product,

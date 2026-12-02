@@ -1,88 +1,423 @@
-
-
-import {
-  useRef,
-  useState,
-} from "react";
-
-import {
-  Link,
-} from "react-router-dom";
-
-import {
-  Swiper,
-  SwiperSlide,
-} from "swiper/react";
-
-import {
-  Autoplay,
-  Pagination,
-  EffectFade,
-  A11y,
-} from "swiper/modules";
-
-import {
-  ArrowLeft,
-  ArrowRight,
-  Pause,
-  Play,
-} from "lucide-react";
-
-import {
-  motion,
-} from "framer-motion";
-
-import {
-  banners,
-} from "../../data/banners";
-
-import "swiper/css";
-
-import "swiper/css/pagination";
-
-import "swiper/css/effect-fade";
-
-import {
-  useReducedMotion,
-} from "framer-motion";
-
-import {
-  services,
-} from "../../data/services";
-
-import {
-  ArrowUpRight,
-} from "lucide-react";
-
-import SectionHeading from "../../components/common/SectionHeading";
-
-import {
-  rooms,
-} from "../../data/rooms";
-
-import {
-  Scrollbar,
-} from "swiper/modules";
-
-import {
-  furnitureCategories,
-} from "../../data/furnitureCategories";
-
-import "swiper/css/scrollbar";
-
-import ProductPreviewCard from "../../components/customer/ProductPreviewCard";
-
-import {
-  featuredProducts,
-} from "../../data/featuredProducts";
-
+import { Link } from "react-router-dom";
+import { ArrowRight, ArrowUpRight, ArrowLeft, Pause, Play } from "lucide-react";
+import { motion, useReducedMotion } from "framer-motion";
 import useAuth from "../../hooks/useAuth";
+import { useRef, useState } from "react";
+import { Swiper, SwiperSlide } from "swiper/react";
+import { Autoplay, Pagination, EffectFade, A11y, Scrollbar } from "swiper/modules";
+import { banners } from "../../data/banners";
+import "swiper/css";
+import "swiper/css/pagination";
+import "swiper/css/effect-fade";
+import { services } from "../../data/services";
+import { rooms } from "../../data/rooms";
+import { furnitureCategories } from "../../data/furnitureCategories";
+import "swiper/css/scrollbar";
+import { featuredProducts } from "../../data/featuredProducts";
+import { collections } from "../../data/collections";
 
-import CollectionCard from "../../components/customer/CollectionCard";
+function SectionHeading({
+  subtitle,
+  title,
+  description,
+  align = "center",
+}) {
+  return (
+    <div
+      className={`mb-10 md:mb-12 ${
+        align === "center"
+          ? "mx-auto max-w-2xl text-center"
+          : "max-w-2xl text-left"
+      }`}
+    >
+      {/* Small subtitle */}
+      {subtitle && (
+        <p className="mb-3 text-xs font-semibold
+          uppercase tracking-[0.25em]
+          text-primary md:text-sm">
+          {subtitle}
+        </p>
+      )}
 
-import {
-  collections,
-} from "../../data/collections";
+      {/* Main section heading */}
+      <h2 className="font-serif text-3xl
+        leading-tight text-heading
+        md:text-4xl lg:text-5xl">
+        {title}
+      </h2>
+
+      {/* Section description */}
+      {description && (
+        <p className="mt-4 text-sm
+          leading-relaxed text-muted
+          md:text-base">
+          {description}
+        </p>
+      )}
+    </div>
+  );
+}
+
+function CollectionCard({ collection }) {
+  const reduceMotion = useReducedMotion();
+
+  const { user, loading } = useAuth();
+
+  // Determine the navigation destination
+  const destination =
+    user?.role === "admin"
+      ? "/admin"
+      : user?.role === "customer"
+        ? collection.link
+        : "/login";
+
+  return (
+    <article
+      className={`grid overflow-hidden
+        rounded-lg lg:grid-cols-2
+        ${
+          collection.reverse
+            ? "bg-cream"
+            : "bg-white"
+        }`}
+    >
+
+      {/* Collection image */}
+      <motion.div
+        initial={
+          reduceMotion
+            ? false
+            : {
+                opacity: 0,
+                x: collection.reverse ? 50 : -50,
+              }
+        }
+
+        whileInView={{
+          opacity: 1,
+          x: 0,
+        }}
+
+        viewport={{
+          once: false,
+          amount: 0.2,
+        }}
+
+        transition={{
+          duration: reduceMotion ? 0 : 0.8,
+          ease: "easeOut",
+        }}
+
+        className={`group relative
+          min-h-[280px] overflow-hidden
+          bg-cream md:min-h-[380px]
+          lg:min-h-[450px]
+          ${
+            collection.reverse
+              ? "lg:order-2"
+              : "lg:order-1"
+          }`}
+      >
+
+        <img
+          src={collection.image}
+          alt={collection.title}
+          loading="lazy"
+          width={1200}
+          height={900}
+          className="absolute inset-0
+            h-full w-full object-cover
+            transition-transform duration-700
+            ease-out group-hover:scale-105
+            motion-reduce:transform-none
+            motion-reduce:transition-none"
+        />
+
+        {/* Decorative image overlay */}
+        <div
+          className="absolute inset-0
+            bg-black/0 transition-colors
+            duration-500 group-hover:bg-black/10"
+        />
+
+      </motion.div>
+
+      {/* Collection information */}
+      <motion.div
+        initial={
+          reduceMotion
+            ? false
+            : {
+                opacity: 0,
+                x: collection.reverse ? -50 : 50,
+              }
+        }
+
+        whileInView={{
+          opacity: 1,
+          x: 0,
+        }}
+
+        viewport={{
+          once: false,
+          amount: 0.2,
+        }}
+
+        transition={{
+          duration: reduceMotion ? 0 : 0.8,
+          delay: reduceMotion ? 0 : 0.15,
+          ease: "easeOut",
+        }}
+
+        className={`flex flex-col
+          items-start justify-center
+          px-6 py-10 md:px-12 md:py-14
+          lg:px-14 xl:px-20
+          ${
+            collection.reverse
+              ? "lg:order-1"
+              : "lg:order-2"
+          }`}
+      >
+
+        {/* Collection number and subtitle */}
+        <p
+          className="text-xs font-semibold
+            uppercase tracking-[0.2em]
+            text-primary"
+        >
+          {collection.number} — {collection.subtitle}
+        </p>
+
+        {/* Collection title */}
+        <h3
+          className="mt-4 font-serif
+            text-3xl leading-tight
+            text-heading md:text-4xl
+            xl:text-5xl"
+        >
+          {collection.title}
+        </h3>
+
+        {/* Decorative line */}
+        <div
+          className="mt-5 h-px w-14
+            bg-primary"
+        />
+
+        {/* Collection description */}
+        <p
+          className="mt-5 max-w-lg
+            text-sm leading-relaxed
+            text-muted md:text-base"
+        >
+          {collection.description}
+        </p>
+
+        {/* Furniture types */}
+        <div className="mt-6 flex flex-wrap gap-2">
+
+          {collection.items.map((item) => (
+
+            <span
+              key={item}
+              className="rounded-full
+                border border-primary/20
+                bg-white/60 px-3 py-1.5
+                text-xs text-primary"
+            >
+              {item}
+            </span>
+
+          ))}
+
+        </div>
+
+        {/* Collection navigation */}
+        {!loading && (
+
+          <Link
+            to={destination}
+            className="group mt-8 inline-flex
+              items-center gap-3 rounded-sm
+              bg-primary px-6 py-3.5
+              text-sm font-medium text-white
+              transition-colors duration-300
+              hover:bg-heading"
+          >
+
+            {user?.role === "admin"
+              ? "Go to Admin Dashboard"
+              : "Explore Collection"}
+
+            <ArrowRight
+              size={18}
+              className="transition-transform
+                duration-300
+                group-hover:translate-x-1
+                motion-reduce:transform-none"
+            />
+
+          </Link>
+
+        )}
+
+        {/* Guest information */}
+        {!loading && !user && (
+
+          <p className="mt-3 text-xs text-muted">
+            Sign in to explore our full collection.
+          </p>
+
+        )}
+
+      </motion.div>
+
+    </article>
+  );
+}
+
+function ProductPreviewCard({ product }) {
+  const { user, loading } = useAuth();
+
+  // Format product price in Sri Lankan rupees
+  const formattedPrice = `Rs. ${new Intl.NumberFormat(
+    "en-LK"
+  ).format(product.price)}`;
+
+  // Determine navigation destination
+  const destination =
+    user?.role === "admin"
+      ? "/admin"
+      : user?.role === "customer"
+        ? `/products?type=${product.type}`
+        : "/login";
+
+  return (
+    <article
+      className="group flex h-full flex-col
+        overflow-hidden rounded-lg border
+        border-border bg-white
+        transition-shadow duration-300
+        hover:shadow-lg"
+    >
+
+      {/* Product image */}
+      <div
+        className="relative aspect-[5/4]
+          overflow-hidden bg-cream"
+      >
+        <img
+          src={product.image}
+          alt={product.name}
+          loading="lazy"
+          width={1000}
+          height={800}
+          className="h-full w-full object-cover
+            transition-transform duration-700
+            ease-out group-hover:scale-105
+            motion-reduce:transform-none
+            motion-reduce:transition-none"
+        />
+
+        {/* Product badge */}
+        {product.badge && (
+          <span
+            className={`absolute left-3 top-3
+              rounded-sm px-3 py-1.5 text-[10px]
+              font-medium uppercase tracking-wider
+              ${
+                product.badge === "New Arrival"
+                  ? "bg-cream text-heading"
+                  : "bg-primary text-white"
+              }`}
+          >
+            {product.badge}
+          </span>
+        )}
+
+      </div>
+
+      {/* Product information */}
+      <div className="flex flex-1 flex-col p-4 md:p-5">
+
+        {/* Category */}
+        <p
+          className="text-[10px] font-medium
+            uppercase tracking-[0.15em]
+            text-muted md:text-xs"
+        >
+          {product.category}
+        </p>
+
+        {/* Product name */}
+        <h3
+          className="mt-2 font-serif text-lg
+            leading-snug text-heading
+            md:text-xl"
+        >
+          {product.name}
+        </h3>
+
+        {/* Product description */}
+        <p
+          className="mt-2 hidden text-sm
+            leading-relaxed text-muted md:block"
+        >
+          {product.description}
+        </p>
+
+        {/* Product price */}
+        <p
+          className="mt-4 text-sm font-semibold
+            text-primary md:text-base"
+        >
+          {formattedPrice}
+        </p>
+
+        {/* Product navigation */}
+        <div className="mt-auto pt-5">
+
+          <div className="border-t border-border pt-4">
+
+            {loading ? (
+              <span className="text-xs text-muted">
+                Loading...
+              </span>
+            ) : (
+              <Link
+                to={destination}
+                className="flex items-center
+                  justify-between gap-2 text-xs
+                  font-medium text-primary
+                  md:text-sm"
+              >
+                {user?.role === "admin"
+                  ? "Admin Dashboard"
+                  : "Explore Product"}
+
+                <ArrowUpRight
+                  size={18}
+                  strokeWidth={1.6}
+                  className="shrink-0
+                    transition-transform duration-300
+                    group-hover:-translate-y-1
+                    group-hover:translate-x-1
+                    motion-reduce:transform-none"
+                />
+
+              </Link>
+            )}
+
+          </div>
+
+        </div>
+
+      </div>
+
+    </article>
+  );
+}
 
 export default function Home() {
   return (
@@ -103,7 +438,6 @@ export default function Home() {
     </main>
   );
 }
-
 function HeroSlider() {
   const swiperRef = useRef(null);
 
@@ -345,7 +679,6 @@ function HeroSlider() {
     </section>
   );
 }
-
 function ServiceHighlights() {
   const reduceMotion = useReducedMotion();
 
@@ -453,7 +786,6 @@ transition={{
     </section>
   );
 }
-
 function ShopByRoom() {
   const reduceMotion = useReducedMotion();
 
@@ -644,7 +976,6 @@ function ShopByRoom() {
     </section>
   );
 }
-
 function ShopByCategory() {
   const swiperRef = useRef(null);
   const reduceMotion = useReducedMotion();
@@ -928,7 +1259,6 @@ function ShopByCategory() {
     </section>
   );
 }
-
 function FeaturedProducts() {
   const reduceMotion = useReducedMotion();
   const { user, loading } = useAuth();
@@ -1128,7 +1458,6 @@ function FeaturedProducts() {
     </section>
   );
 }
-
 function ProductCollections() {
   return (
     <section
