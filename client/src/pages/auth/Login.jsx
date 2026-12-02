@@ -1,5 +1,6 @@
 
 import { useState } from "react";
+import { getAuthRedirect } from "../../utils/authRedirect";
 import { Mail, LockKeyhole } from "lucide-react";
 import {
   Link,
@@ -92,7 +93,9 @@ export default function Login() {
       if (data.user.role === "admin") {
         navigate("/admin", { replace: true });
       } else {
-        navigate("/", { replace: true });
+        navigate(getAuthRedirect(data.user), {
+  replace: true,
+});
       }
 
     } catch (error) {

@@ -22,10 +22,29 @@ import ProductDetails from "./pages/customer/ProductDetails";
 
 // Admin pages
 import AdminDashboard from "./pages/admin/AdminDashboard";
+import AdminAnalytics from
+  "./pages/admin/AdminAnalytics";
 
 // Route protection
 import ProtectedRoute from "./routes/ProtectedRoute";
 import GuestRoute from "./routes/GuestRoute";
+
+import AdminLayout from
+  "./layouts/AdminLayout";
+
+import AdminPlaceholder from
+  "./pages/admin/AdminPlaceholder";
+
+import {
+  Package,
+  Layers,
+  Warehouse,
+  ShoppingBag,
+  Users,
+  Star,
+  ChartNoAxesCombined,
+  Settings,
+} from "lucide-react";
 
 // Temporary page component
 function ComingSoon({ title }) {
@@ -199,10 +218,137 @@ export default function App() {
         }
       >
 
-        <Route
-          path="/admin"
-          element={<AdminDashboard />}
+        
+{/* ADMIN PROTECTED ROUTES */}
+
+<Route
+  element={
+    <ProtectedRoute
+      allowedRoles={["admin"]}
+    />
+  }
+>
+
+  <Route
+    path="/admin"
+    element={<AdminLayout />}
+  >
+
+    {/* Admin Dashboard */}
+
+    <Route
+      index
+      element={<AdminDashboard />}
+    />
+
+    {/* Product Management */}
+
+    <Route
+      path="products"
+      element={
+        <AdminPlaceholder
+          title="Product Management"
+          description="Manage your furniture products and collections."
+          icon={Package}
         />
+      }
+    />
+
+    {/* Category Management */}
+
+    <Route
+      path="categories"
+      element={
+        <AdminPlaceholder
+          title="Category Management"
+          description="Organize product categories and subcategories."
+          icon={Layers}
+        />
+      }
+    />
+
+    {/* Inventory Management */}
+
+    <Route
+      path="inventory"
+      element={
+        <AdminPlaceholder
+          title="Inventory Management"
+          description="Monitor stock levels and product availability."
+          icon={Warehouse}
+        />
+      }
+    />
+
+    {/* Order Management */}
+
+    <Route
+      path="orders"
+      element={
+        <AdminPlaceholder
+          title="Order Management"
+          description="Manage customer orders and fulfilment."
+          icon={ShoppingBag}
+        />
+      }
+    />
+
+    {/* Customer Management */}
+
+    <Route
+      path="customers"
+      element={
+        <AdminPlaceholder
+          title="Customer Management"
+          description="Manage registered customer accounts."
+          icon={Users}
+        />
+      }
+    />
+
+    {/* Review Management */}
+
+    <Route
+      path="reviews"
+      element={
+        <AdminPlaceholder
+          title="Review Management"
+          description="Monitor product ratings and customer feedback."
+          icon={Star}
+        />
+      }
+    />
+
+    {/* Sales Analytics */}
+
+    <Route
+      path="analytics"
+      element={
+        <AdminPlaceholder
+          title="Sales Analytics"
+          description="Monitor store performance and sales insights."
+          icon={ChartNoAxesCombined}
+        />
+      }
+    />
+
+    {/* Admin Settings */}
+
+    <Route
+      path="settings"
+      element={
+        <AdminPlaceholder
+          title="Admin Settings"
+          description="Manage your administrator account and preferences."
+          icon={Settings}
+        />
+      }
+    />
+
+  </Route>
+
+</Route>
+
 
       </Route>
 
