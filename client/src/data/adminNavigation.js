@@ -110,5 +110,5 @@ export const adminSearchKeywords = {
     "sales revenue reports charts performance",
 
   "/admin/settings":
-    "profile account preferences configuration",
+    "store settings business contact delivery currency timezone language maintenance configuration",
 };
