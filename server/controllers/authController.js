@@ -102,6 +102,7 @@ export const loginUser = async (req, res) => {
         fullName: user.fullName,
         email: user.email,
         role: user.role,
+        authProvider: user.authProvider ?? "local",
       },
     });
 
@@ -144,6 +145,7 @@ export const getCurrentUser = (req, res) => {
       fullName: req.user.fullName,
       email: req.user.email,
       role: req.user.role,
+      authProvider: req.user.authProvider ?? "local",
     },
   });
 };
