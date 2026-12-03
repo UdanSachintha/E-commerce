@@ -24,6 +24,7 @@ import AdminDashboard from "./pages/admin/AdminDashboard";
 import AdminAnalytics from
   "./pages/admin/AdminAnalytics";
 import AdminProfile from "./pages/admin/AdminProfile";
+import AdminSettings from "./pages/admin/AdminSettings";
 
 // Route protection
 import ProtectedRoute from "./routes/ProtectedRoute";
@@ -341,15 +342,10 @@ export default function App() {
     {/* Admin Settings */}
 
     <Route
-      path="settings"
-      element={
-        <AdminPlaceholder
-          title="Admin Settings"
-          description="Manage your administrator account and preferences."
-          icon={Settings}
-        />
-      }
-    />
+  path="settings"
+  element={<AdminSettings />}
+/>
+      
 
   </Route>
 
