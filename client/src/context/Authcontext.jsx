@@ -11,6 +11,11 @@ import {
   getCurrentUser,
 } from "../services/authApi";
 
+const normalizeAuthUser = (user) => ({
+  ...user,
+  authProvider: user.authProvider ?? "local",
+});
+
 export const AuthContext = createContext(null);
 
 export function AuthProvider({ children }) {
@@ -26,7 +31,7 @@ export function AuthProvider({ children }) {
     try {
       const data = await getCurrentUser();
 
-      setUser(data.user);
+      setUser(normalizeAuthUser(data.user));
     } catch (error) {
       setUser(null);
 
@@ -48,7 +53,7 @@ export function AuthProvider({ children }) {
   const login = async (credentials) => {
     const data = await loginUser(credentials);
 
-    setUser(data.user);
+    setUser(normalizeAuthUser(data.user));
     setSessionError("");
 
     return data;

@@ -12,7 +12,6 @@ import CustomerLayout from "./layouts/CustomerLayout";
 // Authentication pages
 import Login from "./pages/auth/Login";
 import Register from "./pages/auth/Register";
-
 // Customer pages
 import Home from "./pages/customer/Home";
 import Shop from "./pages/customer/Shop";
@@ -24,7 +23,7 @@ import ProductDetails from "./pages/customer/ProductDetails";
 import AdminDashboard from "./pages/admin/AdminDashboard";
 import AdminAnalytics from
   "./pages/admin/AdminAnalytics";
-import AdminSettings from "./pages/admin/AdminSettings";
+import AdminProfile from "./pages/admin/AdminProfile";
 
 // Route protection
 import ProtectedRoute from "./routes/ProtectedRoute";
@@ -242,6 +241,12 @@ export default function App() {
       element={<AdminDashboard />}
     />
 
+    {/* Administrator Profile */}
+
+    <Route
+      path="profile"
+      element={<AdminProfile />}
+    />
     {/* Product Management */}
 
     <Route

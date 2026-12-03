@@ -829,7 +829,7 @@ function handleNotificationClick(item) {
 const profileLinks = [
   {
     label: "My Profile",
-    path: "/admin/settings?tab=profile",
+    path: "/admin/profile",
     icon: UserRound,
   },
   {
