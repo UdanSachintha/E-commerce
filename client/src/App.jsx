@@ -24,6 +24,7 @@ import AdminDashboard from "./pages/admin/AdminDashboard";
 import AdminAnalytics from
   "./pages/admin/AdminAnalytics";
 import AdminProfile from "./pages/admin/AdminProfile";
+import AdminSettings from "./pages/admin/AdminSettings";
 
 // Route protection
 import ProtectedRoute from "./routes/ProtectedRoute";
