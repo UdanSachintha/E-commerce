@@ -9,6 +9,7 @@ import {
   Star,
   ChartNoAxesCombined,
   Settings,
+  UserRound,
 } from "lucide-react";
 
 export const adminNavigation = [
@@ -72,15 +73,20 @@ export const adminNavigation = [
   },
 
   {
-    title: "Preferences",
-    items: [
-      {
-        label: "Settings",
-        path: "/admin/settings",
-        icon: Settings,
-      },
-    ],
-  },
+  title: "Preferences",
+  items: [
+    {
+      label: "My Profile",
+      path: "/admin/profile",
+      icon: UserRound,
+    },
+    {
+      label: "Settings",
+      path: "/admin/settings",
+      icon: Settings,
+    },
+  ],
+},
 ];
 
 
@@ -109,6 +115,9 @@ export const adminSearchKeywords = {
   "/admin/analytics":
     "sales revenue reports charts performance",
 
+  "/admin/profile":
+  "my profile administrator personal information identity account email",
+
   "/admin/settings":
-    "profile account preferences configuration",
+    "store business preferences configuration settings",
 };
