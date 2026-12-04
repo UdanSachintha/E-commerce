@@ -10,9 +10,80 @@ import {
   Info,
   AlertTriangle,
   CheckCircle2,
+  Bell,
+  ShoppingBag,
+  PackageX,
+  Package,
+  CreditCard,
+  UserRoundPlus,
+  Star,
+  ChartNoAxesCombined,
 } from "lucide-react";
 
 import toast from "react-hot-toast";
+
+// ==========================================
+// NOTIFICATION TYPES
+// ==========================================
+
+const notificationTypes = [
+  {
+    id: "newOrder",
+    title: "New Order Alerts",
+    description:
+      "Receive alerts when customers place new orders.",
+    icon: ShoppingBag,
+  },
+  {
+    id: "orderCancellation",
+    title: "Order Cancellation",
+    description:
+      "Receive alerts when customer orders are cancelled.",
+    icon: PackageX,
+  },
+  {
+    id: "lowStock",
+    title: "Low Stock Alerts",
+    description:
+      "Get notified when product stock reaches its minimum level.",
+    icon: AlertTriangle,
+  },
+  {
+    id: "outOfStock",
+    title: "Out of Stock Alerts",
+    description:
+      "Get notified when products become unavailable.",
+    icon: Package,
+  },
+  {
+    id: "payment",
+    title: "Payment Notifications",
+    description:
+      "Receive alerts about successful and failed payments.",
+    icon: CreditCard,
+  },
+  {
+    id: "customerRegistration",
+    title: "Customer Registrations",
+    description:
+      "Get notified when new customers register.",
+    icon: UserRoundPlus,
+  },
+  {
+    id: "productReview",
+    title: "Product Reviews",
+    description:
+      "Receive alerts when customers submit product reviews.",
+    icon: Star,
+  },
+  {
+    id: "salesReport",
+    title: "Sales Reports",
+    description:
+      "Receive periodic store performance summaries.",
+    icon: ChartNoAxesCombined,
+  },
+];
 
 // ==========================================
 // INITIAL STORE SETTINGS
@@ -49,6 +120,59 @@ const initialSettings = {
   maintenanceMode: false,
   maintenanceMessage:
     "Our store is temporarily unavailable. Please check back soon.",
+
+  // Notification channels
+
+inAppNotifications: true,
+emailNotifications: true,
+
+// Notification preferences
+
+notificationPreferences: {
+  newOrder: {
+    inApp: true,
+    email: true,
+  },
+
+  orderCancellation: {
+    inApp: true,
+    email: true,
+  },
+
+  lowStock: {
+    inApp: true,
+    email: true,
+  },
+
+  outOfStock: {
+    inApp: true,
+    email: true,
+  },
+
+  payment: {
+    inApp: true,
+    email: true,
+  },
+
+  customerRegistration: {
+    inApp: true,
+    email: false,
+  },
+
+  productReview: {
+    inApp: true,
+    email: false,
+  },
+
+  salesReport: {
+    inApp: false,
+    email: true,
+  },
+},
+
+// Report configuration
+
+salesReportFrequency: "weekly",
 };
 
 const settingsTabs = [
@@ -72,6 +196,12 @@ const settingsTabs = [
     label: "Delivery",
     icon: Truck,
   },
+
+  {
+  id: "notifications",
+  label: "Notifications",
+  icon: Bell,
+},
   {
     id: "operations",
     label: "Operations",
@@ -797,6 +927,413 @@ function OperationSettings({
 }
 
 // ==========================================
+// NOTIFICATION SETTINGS
+// ==========================================
+
+function NotificationSettings({
+  settings,
+  errors,
+  onChange,
+  onToggle,
+  onNotificationChange,
+  onBulkNotificationChange,
+}) {
+  const preferences =
+    settings.notificationPreferences;
+
+  const inAppCount = settings.inAppNotifications
+    ? notificationTypes.filter(
+        (item) => preferences[item.id].inApp
+      ).length
+    : 0;
+
+  const emailCount = settings.emailNotifications
+    ? notificationTypes.filter(
+        (item) => preferences[item.id].email
+      ).length
+    : 0;
+
+  const reportsEnabled =
+    (
+      settings.inAppNotifications &&
+      preferences.salesReport.inApp
+    ) ||
+    (
+      settings.emailNotifications &&
+      preferences.salesReport.email
+    );
+
+  return (
+    <div className="space-y-6">
+
+      {/* Notification channels */}
+
+      <SettingsSection
+        icon={Bell}
+        title="Notification Channels"
+        description="Choose how you receive important store updates."
+      >
+        <div className="space-y-5">
+
+          <ToggleSwitch
+            label="In-App Notifications"
+            description="Receive notifications inside your administrator dashboard."
+            checked={settings.inAppNotifications}
+            onChange={(value) =>
+              onToggle("inAppNotifications", value)
+            }
+          />
+
+          <div className="border-t border-[#E2E7E2]" />
+
+          <ToggleSwitch
+            label="Email Notifications"
+            description="Receive important business notifications through your registered email address."
+            checked={settings.emailNotifications}
+            onChange={(value) =>
+              onToggle("emailNotifications", value)
+            }
+          />
+
+          {!settings.inAppNotifications &&
+            !settings.emailNotifications && (
+              <div
+                className="flex items-start gap-3
+                  rounded-xl border border-amber-200
+                  bg-amber-50 p-4"
+              >
+                <AlertTriangle
+                  size={19}
+                  className="shrink-0 text-amber-600"
+                />
+
+                <p className="text-sm text-amber-800">
+                  All notification channels are disabled.
+                  You may miss important business updates.
+                </p>
+              </div>
+            )}
+
+        </div>
+      </SettingsSection>
+
+      {/* Notification preferences */}
+
+      <SettingsSection
+        icon={Settings}
+        title="Notification Types"
+        description="Customize notification preferences for individual business events."
+      >
+
+        {/* Bulk actions */}
+
+        <div
+          className="mb-6 flex flex-wrap
+            items-center justify-between gap-3"
+        >
+          <p className="text-sm text-gray-500">
+            Manage all notification types.
+          </p>
+
+          <div className="flex flex-wrap gap-2">
+
+            <button
+              type="button"
+              onClick={() =>
+                onBulkNotificationChange(true)
+              }
+              className="rounded-lg border
+                border-[#E2E7E2] px-4 py-2
+                text-xs font-medium text-[#1F483A]
+                transition-colors hover:bg-[#E8EEE5]"
+            >
+              Enable All
+            </button>
+
+            <button
+              type="button"
+              onClick={() =>
+                onBulkNotificationChange(false)
+              }
+              className="rounded-lg border
+                border-[#E2E7E2] px-4 py-2
+                text-xs font-medium text-gray-600
+                transition-colors hover:bg-gray-50"
+            >
+              Disable All
+            </button>
+
+          </div>
+        </div>
+
+        {/* Notification table */}
+
+        <div className="overflow-x-auto">
+
+          <table className="w-full min-w-[580px]">
+
+            <thead>
+              <tr
+                className="border-b
+                  border-[#E2E7E2] text-left"
+              >
+                <th
+                  scope="col"
+                  className="pb-4 text-xs font-semibold
+                    uppercase tracking-wider text-gray-500"
+                >
+                  Notification
+                </th>
+
+                <th
+                  scope="col"
+                  className="w-24 pb-4 text-center
+                    text-xs font-semibold uppercase
+                    tracking-wider text-gray-500"
+                >
+                  In-App
+                </th>
+
+                <th
+                  scope="col"
+                  className="w-24 pb-4 text-center
+                    text-xs font-semibold uppercase
+                    tracking-wider text-gray-500"
+                >
+                  Email
+                </th>
+              </tr>
+            </thead>
+
+            <tbody
+              className="divide-y divide-[#E2E7E2]"
+            >
+              {notificationTypes.map((item) => {
+                const Icon = item.icon;
+
+                return (
+                  <tr
+                    key={item.id}
+                    className="transition-colors
+                      hover:bg-gray-50/60"
+                  >
+
+                    {/* Notification information */}
+
+                    <td className="py-5 pr-4">
+                      <div
+                        className="flex items-center gap-3"
+                      >
+                        <div
+                          className="flex h-10 w-10
+                            shrink-0 items-center
+                            justify-center rounded-lg
+                            bg-[#E8EEE5] text-[#1F483A]"
+                        >
+                          <Icon size={19} />
+                        </div>
+
+                        <div>
+                          <h3
+                            className="text-sm font-medium
+                              text-[#1D392F]"
+                          >
+                            {item.title}
+                          </h3>
+
+                          <p
+                            className="mt-1 text-xs
+                              leading-relaxed text-gray-500"
+                          >
+                            {item.description}
+                          </p>
+                        </div>
+                      </div>
+                    </td>
+
+                    {/* In-app checkbox */}
+
+                    <td className="py-5 text-center">
+                      <input
+                        type="checkbox"
+                        aria-label={`${item.title} in-app notification`}
+                        checked={
+                          settings.inAppNotifications &&
+                          preferences[item.id].inApp
+                        }
+                        disabled={
+                          !settings.inAppNotifications
+                        }
+                        onChange={(event) =>
+                          onNotificationChange(
+                            item.id,
+                            "inApp",
+                            event.target.checked
+                          )
+                        }
+                        className="h-4 w-4 cursor-pointer
+                          accent-[#1F483A]
+                          disabled:cursor-not-allowed
+                          disabled:opacity-40"
+                      />
+                    </td>
+
+                    {/* Email checkbox */}
+
+                    <td className="py-5 text-center">
+                      <input
+                        type="checkbox"
+                        aria-label={`${item.title} email notification`}
+                        checked={
+                          settings.emailNotifications &&
+                          preferences[item.id].email
+                        }
+                        disabled={
+                          !settings.emailNotifications
+                        }
+                        onChange={(event) =>
+                          onNotificationChange(
+                            item.id,
+                            "email",
+                            event.target.checked
+                          )
+                        }
+                        className="h-4 w-4 cursor-pointer
+                          accent-[#1F483A]
+                          disabled:cursor-not-allowed
+                          disabled:opacity-40"
+                      />
+                    </td>
+
+                  </tr>
+                );
+              })}
+            </tbody>
+
+          </table>
+
+        </div>
+
+        <div
+          className="mt-5 flex items-start gap-3
+            rounded-xl bg-[#F8F9F7] p-4"
+        >
+          <Info
+            size={18}
+            className="shrink-0 text-[#1F483A]"
+          />
+
+          <p className="text-xs leading-relaxed text-gray-500">
+            Disabling a notification channel temporarily
+            disables its individual notifications.
+            Your selected preferences are preserved.
+            Enable All and Disable All change individual
+            preferences without changing the master switches.
+          </p>
+        </div>
+
+      </SettingsSection>
+
+      {/* Report preferences */}
+
+      <SettingsSection
+        icon={ChartNoAxesCombined}
+        title="Report Preferences"
+        description="Configure how frequently you receive business reports."
+      >
+
+        <SettingsField
+          label="Sales Report Frequency"
+          name="salesReportFrequency"
+          value={settings.salesReportFrequency}
+          onChange={onChange}
+          disabled={!reportsEnabled}
+          options={[
+            {
+              label: "Daily Report",
+              value: "daily",
+            },
+            {
+              label: "Weekly Report",
+              value: "weekly",
+            },
+            {
+              label: "Monthly Report",
+              value: "monthly",
+            },
+          ]}
+          helperText={
+            reportsEnabled
+              ? "Choose how frequently sales reports should be delivered."
+              : "Enable sales report notifications to configure report frequency."
+          }
+
+          error={errors.salesReportFrequency}
+        />
+
+      </SettingsSection>
+
+      {/* Notification summary */}
+
+      <SettingsSection
+        icon={CheckCircle2}
+        title="Notification Summary"
+        description="Overview of your configured notification preferences."
+      >
+
+        <div className="grid gap-4 sm:grid-cols-2">
+
+          <div
+            className="rounded-xl border
+              border-[#E2E7E2] bg-[#F8F9F7] p-5"
+          >
+            <Bell
+              size={23}
+              className="text-[#1F483A]"
+            />
+
+            <p
+              className="mt-4 text-3xl font-semibold
+                text-[#1D392F]"
+            >
+              {inAppCount}
+            </p>
+
+            <p className="mt-1 text-sm text-gray-500">
+              Active in-app notification types
+            </p>
+          </div>
+
+          <div
+            className="rounded-xl border
+              border-[#E2E7E2] bg-[#F8F9F7] p-5"
+          >
+            <Mail
+              size={23}
+              className="text-[#1F483A]"
+            />
+
+            <p
+              className="mt-4 text-3xl font-semibold
+                text-[#1D392F]"
+            >
+              {emailCount}
+            </p>
+
+            <p className="mt-1 text-sm text-gray-500">
+              Active email notification types
+            </p>
+          </div>
+
+        </div>
+
+      </SettingsSection>
+
+    </div>
+  );
+}
+
+// ==========================================
 // ADMIN SETTINGS PAGE
 // ==========================================
 
@@ -848,6 +1385,52 @@ export default function AdminSettings() {
 
     setErrors({});
   }
+
+  // ==========================================
+// INDIVIDUAL NOTIFICATION CHANGE
+// ==========================================
+
+function handleNotificationChange(
+  notificationId,
+  channel,
+  value
+) {
+  setSettings((previous) => ({
+    ...previous,
+
+    notificationPreferences: {
+      ...previous.notificationPreferences,
+
+      [notificationId]: {
+        ...previous.notificationPreferences[
+          notificationId
+        ],
+
+        [channel]: value,
+      },
+    },
+  }));
+}
+
+// ==========================================
+// BULK NOTIFICATION CHANGE
+// ==========================================
+
+function handleBulkNotificationChange(value) {
+  setSettings((previous) => ({
+    ...previous,
+
+    notificationPreferences: Object.fromEntries(
+      notificationTypes.map((item) => [
+        item.id,
+        {
+          inApp: value,
+          email: value,
+        },
+      ])
+    ),
+  }));
+}
 
   // ========================================
   // FORM VALIDATION
@@ -972,6 +1555,23 @@ export default function AdminSettings() {
         "Maintenance message is required.";
     }
 
+    // Notification settings validation
+
+const validReportFrequencies = [
+  "daily",
+  "weekly",
+  "monthly",
+];
+
+if (
+  !validReportFrequencies.includes(
+    settings.salesReportFrequency
+  )
+) {
+  newErrors.salesReportFrequency =
+    "Select a valid report frequency.";
+}
+
     setErrors(newErrors);
 
     return newErrors;
@@ -999,6 +1599,10 @@ export default function AdminSettings() {
       ],
       operations: [
         "maintenanceMessage",
+      ],
+
+      notifications: [
+        "salesReportFrequency",
       ],
     };
 
@@ -1073,45 +1677,56 @@ export default function AdminSettings() {
   // ========================================
 
   const sectionProps = {
-    settings,
-    errors,
-    onChange: handleChange,
-    onToggle: handleToggle,
-  };
+  settings,
+  errors,
+  onChange: handleChange,
+  onToggle: handleToggle,
+
+  onNotificationChange:
+    handleNotificationChange,
+
+  onBulkNotificationChange:
+    handleBulkNotificationChange,
+};
 
   function renderSection() {
-    switch (activeTab) {
-      case "general":
-        return (
-          <GeneralSettings {...sectionProps} />
-        );
+  switch (activeTab) {
+    case "general":
+      return (
+        <GeneralSettings {...sectionProps} />
+      );
 
-      case "contact":
-        return (
-          <ContactSettings {...sectionProps} />
-        );
+    case "contact":
+      return (
+        <ContactSettings {...sectionProps} />
+      );
 
-      case "regional":
-        return (
-          <RegionalSettings {...sectionProps} />
-        );
+    case "regional":
+      return (
+        <RegionalSettings {...sectionProps} />
+      );
 
-      case "delivery":
-        return (
-          <DeliverySettings {...sectionProps} />
-        );
+    case "delivery":
+      return (
+        <DeliverySettings {...sectionProps} />
+      );
 
-      case "operations":
-        return (
-          <OperationSettings {...sectionProps} />
-        );
+    case "operations":
+      return (
+        <OperationSettings {...sectionProps} />
+      );
 
-      default:
-        return (
-          <GeneralSettings {...sectionProps} />
-        );
-    }
+    case "notifications":
+      return (
+        <NotificationSettings {...sectionProps} />
+      );
+
+    default:
+      return (
+        <GeneralSettings {...sectionProps} />
+      );
   }
+}
 
   // ========================================
   // PAGE UI
