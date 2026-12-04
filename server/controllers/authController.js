@@ -92,7 +92,7 @@ export const loginUser = async (req, res) => {
       });
     }
 
-    generateToken(res, user._id, rememberMe);
+    generateToken(res, user._id, rememberMe,user.tokenVersion ?? 0);
 
     return res.status(200).json({
       success: true,
