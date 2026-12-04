@@ -42,6 +42,16 @@ const userSchema = new mongoose.Schema(
   type: String,
   enum: ["local", "google"],
   default: "local",
+  },
+
+    avatar: {
+    type: String,
+    default: "",
+  },
+
+isActive: {
+  type: Boolean,
+  default: true,
 },
   },
   {
