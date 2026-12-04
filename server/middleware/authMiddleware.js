@@ -36,6 +36,23 @@ export const protect = async (req, res, next) => {
         message: "Account is unavailable.",
       });
     }
+    
+    const currentTokenVersion =
+  user.tokenVersion ?? 0;
+
+const requestTokenVersion =
+  decoded.tokenVersion ?? 0;
+
+if (
+  requestTokenVersion !==
+  currentTokenVersion
+) {
+  return res.status(401).json({
+    success: false,
+    message:
+      "Your session has expired. Please log in again.",
+  });
+}
 
     req.user = user;
 
