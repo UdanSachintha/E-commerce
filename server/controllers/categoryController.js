@@ -219,7 +219,7 @@ const validateParentCategory = async (
     return null;
   }
 
-  const parentId = String(parentCategoryId);
+  const parentId = String(parentCategoryId).toLowerCase();
 
   if (!isValidId(parentId)) {
     throw new CategoryError(
@@ -228,8 +228,8 @@ const validateParentCategory = async (
   }
 
   const currentCategoryId = categoryId
-    ? String(categoryId)
-    : null;
+  ? String(categoryId).toLowerCase()
+  : null;
 
   if (parentId === currentCategoryId) {
     throw new CategoryError(
@@ -791,6 +791,16 @@ export const updateCategory = async (
         404
       );
     }
+
+    if (
+  Object.prototype.hasOwnProperty.call(data, "image") &&
+  category.image?.publicId
+) {
+  throw new CategoryError(
+    "Managed images must be updated using the image management service.",
+    409
+  );
+}
 
     // Determine updated category name
 
