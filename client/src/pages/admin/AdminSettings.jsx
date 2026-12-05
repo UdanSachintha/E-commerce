@@ -11,6 +11,7 @@ import {
   Settings,
   Save,
   RotateCcw,
+  RefreshCw,
   Info,
   AlertTriangle,
   CheckCircle2,
@@ -29,6 +30,8 @@ import {
 import {
   getStoreSettings,
   updateStoreSettings,
+  getNotificationPreferences,
+  updateNotificationPreferences,
 } from "../../services/adminApi";
 
 import { useNavigate } from "react-router-dom";
@@ -151,6 +154,161 @@ const initialStoreSettings = {
     "Our store is temporarily unavailable. Please check back soon.",
 };
 
+// ==========================================
+// EXTRACT NOTIFICATION PREFERENCES
+// ==========================================
+
+function extractNotificationSettings(settings) {
+  return {
+    inAppNotifications:
+      settings.inAppNotifications,
+
+    emailNotifications:
+      settings.emailNotifications,
+
+    notificationPreferences:
+      Object.fromEntries(
+        notificationTypes.map(({ id }) => [
+          id,
+          {
+            inApp:
+              settings.notificationPreferences[id].inApp,
+
+            email:
+              settings.notificationPreferences[id].email,
+          },
+        ])
+      ),
+
+    salesReportFrequency:
+      settings.salesReportFrequency,
+  };
+}
+
+// ==========================================
+// NORMALIZE NOTIFICATION PREFERENCES
+// ==========================================
+
+function normalizeNotificationSettings(data) {
+  if (
+    !data ||
+    typeof data !== "object" ||
+    Array.isArray(data)
+  ) {
+    throw new Error(
+      "Invalid notification preferences response."
+    );
+  }
+
+  const defaults = initialNotificationSettings;
+
+  const preferences = Object.fromEntries(
+    notificationTypes.map(({ id }) => {
+      const saved =
+        data.notificationPreferences?.[id];
+
+      const defaultPreference =
+        defaults.notificationPreferences[id];
+
+      return [
+        id,
+        {
+          inApp:
+            typeof saved?.inApp === "boolean"
+              ? saved.inApp
+              : defaultPreference.inApp,
+
+          email:
+            typeof saved?.email === "boolean"
+              ? saved.email
+              : defaultPreference.email,
+        },
+      ];
+    })
+  );
+
+  return {
+    inAppNotifications:
+      typeof data.inAppNotifications === "boolean"
+        ? data.inAppNotifications
+        : defaults.inAppNotifications,
+
+    emailNotifications:
+      typeof data.emailNotifications === "boolean"
+        ? data.emailNotifications
+        : defaults.emailNotifications,
+
+    notificationPreferences: preferences,
+
+    salesReportFrequency:
+      ["daily", "weekly", "monthly"].includes(
+        data.salesReportFrequency
+      )
+        ? data.salesReportFrequency
+        : defaults.salesReportFrequency,
+  };
+}
+
+// ==========================================
+// CREATE NOTIFICATION UPDATE PAYLOAD
+// ==========================================
+
+function createNotificationPayload(
+  current,
+  saved
+) {
+  const payload = {};
+
+  const fields = [
+    "inAppNotifications",
+    "emailNotifications",
+    "salesReportFrequency",
+  ];
+
+  for (const field of fields) {
+    if (current[field] !== saved[field]) {
+      payload[field] = current[field];
+    }
+  }
+
+  const changedPreferences = {};
+
+  for (const { id } of notificationTypes) {
+    const currentPreference =
+      current.notificationPreferences[id];
+
+    const savedPreference =
+      saved.notificationPreferences[id];
+
+    const changedChannels = {};
+
+    for (const channel of ["inApp", "email"]) {
+      if (
+        currentPreference[channel] !==
+        savedPreference[channel]
+      ) {
+        changedChannels[channel] =
+          currentPreference[channel];
+      }
+    }
+
+    if (
+      Object.keys(changedChannels).length > 0
+    ) {
+      changedPreferences[id] =
+        changedChannels;
+    }
+  }
+
+  if (
+    Object.keys(changedPreferences).length > 0
+  ) {
+    payload.notificationPreferences =
+      changedPreferences;
+  }
+
+  return payload;
+}
 // ==========================================
 // DEFAULT NOTIFICATION PREFERENCES
 // ==========================================
@@ -1543,6 +1701,48 @@ export default function AdminSettings() {
 
   const submittingRef = useRef(false);
 
+  // ==========================================
+  // NOTIFICATION PREFERENCES STATE
+  // ==========================================
+
+  const [
+    savedNotificationSettings,
+    setSavedNotificationSettings,
+  ] = useState(null);
+
+  const [
+    isNotificationLoading,
+    setIsNotificationLoading,
+  ] = useState(true);
+
+  const [
+    isNotificationSaving,
+    setIsNotificationSaving,
+  ] = useState(false);
+
+  const [
+    notificationLoadError,
+    setNotificationLoadError,
+  ] = useState("");
+
+  const [
+    notificationSaveError,
+    setNotificationSaveError,
+  ] = useState("");
+
+  const [
+    notificationErrors,
+    setNotificationErrors,
+  ] = useState({});
+
+  const [
+    notificationRetryCount,
+    setNotificationRetryCount,
+  ] = useState(0);
+
+  const notificationSubmittingRef =
+    useRef(false);
+
   // ========================================
   // DETECT UNSAVED CHANGES
   // ========================================
@@ -1553,8 +1753,70 @@ export default function AdminSettings() {
       extractStoreSettings(settings)
     ) !== JSON.stringify(savedSettings);
 
+  const isNotificationDirty =
+    savedNotificationSettings !== null &&
+    JSON.stringify(
+      extractNotificationSettings(settings)
+    ) !==
+      JSON.stringify(savedNotificationSettings);
+
+  const isAnySaving =
+    isSaving || isNotificationSaving;
+
   const isNotificationTab =
     activeTab === "notifications";
+
+// ==========================================
+// VALIDATE NOTIFICATION PREFERENCES
+// ==========================================
+
+const validateNotificationSettings = () => {
+  const nextErrors = {};
+
+  if (
+    typeof settings.inAppNotifications !==
+    "boolean"
+  ) {
+    nextErrors.inAppNotifications =
+      "Invalid in-app notification setting.";
+  }
+
+  if (
+    typeof settings.emailNotifications !==
+    "boolean"
+  ) {
+    nextErrors.emailNotifications =
+      "Invalid email notification setting.";
+  }
+
+  if (
+    !["daily", "weekly", "monthly"].includes(
+      settings.salesReportFrequency
+    )
+  ) {
+    nextErrors.salesReportFrequency =
+      "Select a valid sales report frequency.";
+  }
+
+  for (const { id } of notificationTypes) {
+    const preference =
+      settings.notificationPreferences?.[id];
+
+    if (
+      !preference ||
+      typeof preference.inApp !== "boolean" ||
+      typeof preference.email !== "boolean"
+    ) {
+      nextErrors[
+        `notificationPreferences.${id}`
+      ] = "Invalid notification preference.";
+    }
+  }
+
+  setNotificationErrors(nextErrors);
+
+  return nextErrors;
+};
 
   // ========================================
   // LOAD STORE SETTINGS
@@ -1621,35 +1883,258 @@ export default function AdminSettings() {
     };
   }, [retryCount, clearSession, navigate]);
 
+  // ==========================================
+// LOAD NOTIFICATION PREFERENCES
+// ==========================================
+
+useEffect(() => {
+  let active = true;
+
+  const loadNotificationPreferences =
+    async () => {
+      setIsNotificationLoading(true);
+
+      setNotificationLoadError("");
+
+      try {
+        const response =
+          await getNotificationPreferences();
+
+        if (!active) {
+          return;
+        }
+
+        const normalized =
+          normalizeNotificationSettings(
+            response.preferences
+          );
+
+        setSettings((previous) => ({
+          ...previous,
+          ...normalized,
+        }));
+
+        setSavedNotificationSettings(
+          normalized
+        );
+
+        setNotificationErrors({});
+      } catch (error) {
+        if (!active) {
+          return;
+        }
+
+        if (
+          error.response?.status === 401
+        ) {
+          clearSession();
+
+          navigate("/login", {
+            replace: true,
+          });
+
+          return;
+        }
+
+        setNotificationLoadError(
+          error.response?.data?.message ||
+            "Unable to retrieve notification preferences."
+        );
+      } finally {
+        if (active) {
+          setIsNotificationLoading(false);
+        }
+      }
+    };
+
+  loadNotificationPreferences();
+
+  return () => {
+    active = false;
+  };
+}, [
+  notificationRetryCount,
+  clearSession,
+  navigate,
+]);
+
+// ==========================================
+// SAVE NOTIFICATION PREFERENCES
+// ==========================================
+
+const handleSaveNotifications = async () => {
+  if (
+    notificationSubmittingRef.current ||
+    submittingRef.current ||
+    !isNotificationDirty ||
+    !savedNotificationSettings
+  ) {
+    return;
+  }
+
+  const validationErrors =
+    validateNotificationSettings();
+
+  if (
+    Object.keys(validationErrors).length > 0
+  ) {
+    setNotificationSaveError(
+      "Please correct the notification preferences."
+    );
+
+    toast.error(
+      "Please correct the highlighted fields."
+    );
+
+    return;
+  }
+
+  notificationSubmittingRef.current = true;
+
+  setIsNotificationSaving(true);
+
+  setNotificationSaveError("");
+
+  try {
+    const currentPreferences =
+      extractNotificationSettings(settings);
+
+    const payload =
+      createNotificationPayload(
+        currentPreferences,
+        savedNotificationSettings
+      );
+
+    if (
+      Object.keys(payload).length === 0
+    ) {
+      return;
+    }
+
+    const response =
+      await updateNotificationPreferences(
+        payload
+      );
+
+    const normalized =
+      normalizeNotificationSettings(
+        response.preferences
+      );
+
+    // UPDATE EDITABLE NOTIFICATION VALUES
+
+    setSettings((previous) => ({
+      ...previous,
+      ...normalized,
+    }));
+
+    // UPDATE LAST SAVED PREFERENCES
+
+    setSavedNotificationSettings(
+      normalized
+    );
+
+    setNotificationErrors({});
+
+    toast.success(
+      response.message ||
+        "Notification preferences updated successfully."
+    );
+  } catch (error) {
+    if (
+      error.response?.status === 401
+    ) {
+      clearSession();
+
+      navigate("/login", {
+        replace: true,
+      });
+
+      return;
+    }
+
+    const fieldErrors =
+      getApiFieldErrors(error);
+
+    setNotificationErrors(fieldErrors);
+
+    const message =
+      error.response?.data?.message ||
+      "Unable to save notification preferences.";
+
+    setNotificationSaveError(message);
+
+    toast.error(message);
+  } finally {
+    notificationSubmittingRef.current =
+      false;
+
+    setIsNotificationSaving(false);
+  }
+};
   // ========================================
   // HANDLE TEXT INPUTS
   // ========================================
 
-  const handleChange = (event) => {
-    if (submittingRef.current) return;
+ const handleChange = (event) => {
+  if (
+    submittingRef.current ||
+    notificationSubmittingRef.current
+  ) {
+    return;
+  }
 
-    const { name, value } = event.target;
+  const { name, value } = event.target;
 
-    setSettings((previous) => ({
+  setSettings((previous) => ({
+    ...previous,
+    [name]: value,
+  }));
+
+  if (name === "salesReportFrequency") {
+    setNotificationErrors((previous) => ({
       ...previous,
-      [name]: value,
+      [name]: "",
     }));
 
+    setNotificationSaveError("");
+  } else {
     setErrors((previous) => ({
       ...previous,
       [name]: "",
     }));
 
     setSaveError("");
-  };
+  }
+};
 
   // ========================================
   // HANDLE TOGGLE SWITCHES
   // ========================================
 
   const handleToggle = (name, value) => {
-  if (submittingRef.current) return;
+  if (
+  submittingRef.current ||
+  notificationSubmittingRef.current
+) {
+  return;
+}
 
+if (
+  name === "inAppNotifications" ||
+  name === "emailNotifications"
+) {
+  setSettings((previous) => ({
+    ...previous,
+    [name]: value,
+  }));
+
+  setNotificationSaveError("");
+
+  setNotificationErrors({});
+
+  return;
+}
   setSettings((previous) => {
     const updated = {
       ...previous,
@@ -1723,53 +2208,77 @@ export default function AdminSettings() {
   // NOTIFICATION UI HANDLERS
   // ========================================
 
-  const handleNotificationChange = (
-    notificationId,
-    channel,
-    value
-  ) => {
-    if (submittingRef.current) return;
+  // ==========================================
+// UPDATE INDIVIDUAL NOTIFICATION EVENT
+// ==========================================
 
-    setSettings((previous) => ({
-      ...previous,
+const handleNotificationChange = (
+  notificationId,
+  channel,
+  value
+) => {
+  if (
+    submittingRef.current ||
+    notificationSubmittingRef.current
+  ) {
+    return;
+  }
 
-      notificationPreferences: {
-        ...previous.notificationPreferences,
+  setSettings((previous) => ({
+    ...previous,
 
-        [notificationId]: {
-          ...previous.notificationPreferences[
-            notificationId
-          ],
+    notificationPreferences: {
+      ...previous.notificationPreferences,
 
-          [channel]: value,
-        },
+      [notificationId]: {
+        ...previous.notificationPreferences[
+          notificationId
+        ],
+
+        [channel]: value,
       },
-    }));
-  };
+    },
+  }));
 
-  const handleBulkNotificationChange = (
-    value
-  ) => {
-    if (submittingRef.current) return;
+  setNotificationSaveError("");
 
-    setSettings((previous) => ({
-      ...previous,
+  setNotificationErrors({});
+};
 
-      notificationPreferences:
-        Object.fromEntries(
-          notificationTypes.map(
-            (notification) => [
-              notification.id,
+  // ==========================================
+// ENABLE OR DISABLE ALL EVENT PREFERENCES
+// ==========================================
 
-              {
-                inApp: value,
-                email: value,
-              },
-            ]
-          )
-        ),
-    }));
-  };
+const handleBulkNotificationChange = (
+  value
+) => {
+  if (
+    submittingRef.current ||
+    notificationSubmittingRef.current
+  ) {
+    return;
+  }
+
+  setSettings((previous) => ({
+    ...previous,
+
+    notificationPreferences:
+      Object.fromEntries(
+        notificationTypes.map(({ id }) => [
+          id,
+          {
+            inApp: value,
+            email: value,
+          },
+        ])
+      ),
+  }));
+
+  setNotificationSaveError("");
+
+  setNotificationErrors({});
+};
+
 
   // ========================================
   // VALIDATE STORE SETTINGS
@@ -2031,6 +2540,22 @@ export default function AdminSettings() {
   const handleSubmit = async (event) => {
     event.preventDefault();
 
+     if (isNotificationTab) {
+    await handleSaveNotifications();
+    return;
+  }
+
+  // SAVE STORE SETTINGS
+
+  if (
+    submittingRef.current ||
+    notificationSubmittingRef.current ||
+    !isDirty ||
+    !savedSettings
+  ) {
+    return;
+  }
+
     if (
       submittingRef.current ||
       isNotificationTab ||
@@ -2195,16 +2720,69 @@ export default function AdminSettings() {
   // RESET NOTIFICATION PREVIEW
   // ========================================
 
-  const handleResetNotifications = () => {
+  // ==========================================
+// RESET UNSAVED NOTIFICATION CHANGES
+// ==========================================
+
+const handleResetNotifications = () => {
+  if (
+    notificationSubmittingRef.current ||
+    submittingRef.current ||
+    !savedNotificationSettings
+  ) {
+    return;
+  }
+
+  setSettings((previous) => ({
+    ...previous,
+    ...normalizeNotificationSettings(
+      savedNotificationSettings
+    ),
+  }));
+
+  setNotificationErrors({});
+
+  setNotificationSaveError("");
+
+  toast.success(
+    "Unsaved notification changes discarded."
+  );
+};
+
+// ==========================================
+// RESTORE DEFAULT NOTIFICATION PREFERENCES
+// ==========================================
+
+const handleRestoreNotificationDefaults =
+  () => {
+    if (
+      notificationSubmittingRef.current ||
+      submittingRef.current
+    ) {
+      return;
+    }
+
     setSettings((previous) => ({
       ...previous,
-      ...initialNotificationSettings,
+      ...normalizeNotificationSettings(
+        initialNotificationSettings
+      ),
     }));
 
+    setNotificationErrors({});
+
+    setNotificationSaveError("");
+
     toast.success(
-      "Notification preview reset."
+      "Default notification preferences restored. Save to apply them."
     );
   };
+
+  const handleRetryNotifications = () => {
+  setNotificationRetryCount(
+    (previous) => previous + 1
+  );
+};
 
   // ========================================
   // RETRY FAILED REQUEST
@@ -2277,11 +2855,95 @@ export default function AdminSettings() {
         );
 
       case "notifications":
-        return (
-          <NotificationSettings
-            {...sectionProps}
-          />
-        );
+  // LOADING NOTIFICATION PREFERENCES
+
+  if (isNotificationLoading) {
+    return (
+      <div
+        role="status"
+        className="flex min-h-[300px]
+          flex-col items-center
+          justify-center gap-4
+          rounded-2xl border
+          border-[#E2E7E2] bg-white p-8"
+      >
+        <LoaderCircle
+          size={32}
+          className="animate-spin
+            text-[#1F483A]"
+        />
+
+        <p className="text-sm text-[#737D76]">
+          Loading notification preferences...
+        </p>
+      </div>
+    );
+  }
+
+  // NOTIFICATION LOADING ERROR
+
+  if (
+    notificationLoadError ||
+    !savedNotificationSettings
+  ) {
+    return (
+      <div
+        className="rounded-2xl border
+          border-[#E2E7E2] bg-white
+          p-8 text-center"
+      >
+        <div
+          className="mx-auto mb-4 flex
+            h-14 w-14 items-center
+            justify-center rounded-full
+            bg-red-50 text-red-500"
+        >
+          <AlertCircle size={26} />
+        </div>
+
+        <h3
+          className="font-semibold
+            text-[#1D392F]"
+        >
+          Unable to Load Preferences
+        </h3>
+
+        <p
+          role="alert"
+          className="mt-2 text-sm
+            text-[#737D76]"
+        >
+          {notificationLoadError ||
+            "Notification preferences are unavailable."}
+        </p>
+
+        <button
+          type="button"
+          onClick={
+            handleRetryNotifications
+          }
+          className="mt-5 inline-flex
+            items-center gap-2 rounded-xl
+            bg-[#1F483A] px-5 py-2.5
+            text-sm font-medium text-white
+            hover:bg-[#17392E]"
+        >
+          <RefreshCw size={16} />
+
+          Try Again
+        </button>
+      </div>
+    );
+  }
+
+  // NOTIFICATION PREFERENCES UI
+
+  return (
+    <NotificationSettings
+      {...sectionProps}
+      errors={notificationErrors}
+    />
+  );
 
       default:
         return (
@@ -2482,7 +3144,7 @@ export default function AdminSettings() {
             <button
               key={tab.id}
               type="button"
-              disabled={isSaving}
+              disabled={isAnySaving}
               aria-pressed={isActive}
               onClick={() =>
                 setActiveTab(tab.id)
@@ -2507,34 +3169,78 @@ export default function AdminSettings() {
         })}
       </nav>
 
-      {/* NOTIFICATION INTEGRATION NOTICE */}
+      {/* NOTIFICATION INFORMATION */}
 
-      {isNotificationTab && (
-        <div
-          className="flex items-start
-            gap-3 rounded-xl border
-            border-blue-200 bg-blue-50
-            p-4 text-sm text-blue-700"
-        >
-          <Info
-            size={20}
-            className="shrink-0"
-          />
+{isNotificationTab &&
+  savedNotificationSettings &&
+  !notificationLoadError &&
+  !isNotificationLoading && (
+    <div
+      className="flex items-start gap-3
+        rounded-xl border
+        border-[#DCE5DA] bg-[#F0F5EF]
+        p-4 text-sm text-[#1F483A]"
+    >
+      <Info
+        size={20}
+        className="shrink-0"
+      />
 
-          <div>
-            <p className="font-medium">
-              Notification Preferences Preview
+      <div>
+        <p className="font-medium">
+          Personal Notification Preferences
+        </p>
+
+        <p className="mt-1 leading-relaxed">
+          These preferences apply to your
+          administrator account only.
+          Changes are saved when you click
+          Save Preferences.
+        </p>
+      </div>
+    </div>
+  )}
+
+  {/* NOTIFICATION SAVE ERROR */}
+
+{isNotificationTab &&
+  notificationSaveError && (
+    <div
+      role="alert"
+      className="flex items-start gap-3
+        rounded-xl border border-red-200
+        bg-red-50 p-4 text-sm
+        text-red-700"
+    >
+      <AlertCircle
+        size={20}
+        className="shrink-0"
+      />
+
+      <div>
+        <p className="font-medium">
+          Unable to Save Preferences
+        </p>
+
+        <p className="mt-1">
+          {notificationSaveError}
+        </p>
+
+        {Object.values(
+          notificationErrors
+        )
+          .filter(Boolean)
+          .map((message, index) => (
+            <p
+              key={index}
+              className="mt-1"
+            >
+              {message}
             </p>
-
-            <p className="mt-1">
-              Notification preferences are
-              not yet connected to the
-              database. Changes in this
-              tab are temporary.
-            </p>
-          </div>
-        </div>
-      )}
+          ))}
+      </div>
+    </div>
+  )}
 
       {/* SAVE ERROR */}
 
@@ -2570,12 +3276,12 @@ export default function AdminSettings() {
         noValidate
         className="space-y-6"
       >
-        <fieldset
-          disabled={isSaving}
-          className="min-w-0 space-y-6"
-        >
-          {renderSection()}
-        </fieldset>
+       <fieldset
+  disabled={isAnySaving}
+  className="min-w-0 space-y-6"
+>
+  {renderSection()}
+</fieldset>
 
         {/* STORE SETTINGS ACTIONS */}
 
@@ -2698,44 +3404,133 @@ export default function AdminSettings() {
           </div>
         )}
 
-        {/* TEMPORARY NOTIFICATION ACTION */}
+        {/* NOTIFICATION PREFERENCES ACTIONS */}
 
-        {isNotificationTab && (
-          <div
-            className="flex flex-wrap
-              items-center justify-between
-              gap-4 rounded-2xl border
-              border-[#E2E7E2]
-              bg-white p-5"
-          >
-            <p
+{isNotificationTab &&
+  savedNotificationSettings &&
+  !isNotificationLoading &&
+  !notificationLoadError && (
+    <div
+      className="flex flex-wrap
+        items-center justify-between
+        gap-4 rounded-2xl border
+        border-[#E2E7E2] bg-white p-5"
+    >
+      {/* SAVE STATUS */}
+
+      <div
+        role="status"
+        className="flex items-center gap-2"
+      >
+        {isNotificationSaving ? (
+          <>
+            <LoaderCircle
+              size={18}
+              className="animate-spin
+                text-[#1F483A]"
+            />
+
+            <span
               className="text-sm
                 text-[#737D76]"
             >
-              Notification changes are
-              not saved to the database.
-            </p>
+              Saving preferences...
+            </span>
+          </>
+        ) : isNotificationDirty ? (
+          <>
+            <span
+              className="h-2.5 w-2.5
+                rounded-full bg-amber-500"
+            />
 
-            <button
-              type="button"
-              onClick={
-                handleResetNotifications
-              }
-              className="inline-flex
-                items-center gap-2
-                rounded-xl border
-                border-[#DCDDD7]
-                px-4 py-2.5 text-sm
-                font-medium text-[#737D76]
-                hover:bg-gray-50"
+            <span
+              className="text-sm
+                font-medium text-amber-700"
             >
-              <RotateCcw size={16} />
+              Unsaved changes
+            </span>
+          </>
+        ) : (
+          <>
+            <CheckCircle2
+              size={18}
+              className="text-green-600"
+            />
 
-              Reset Preview
-            </button>
-          </div>
+            <span
+              className="text-sm
+                text-green-700"
+            >
+              All preferences saved
+            </span>
+          </>
         )}
-      </form>
+      </div>
+
+      {/* ACTION BUTTONS */}
+
+      <div
+        className="flex flex-wrap
+          items-center gap-3"
+      >
+        <button
+          type="button"
+          onClick={
+            handleResetNotifications
+          }
+          disabled={
+            !isNotificationDirty ||
+            isAnySaving
+          }
+          className="inline-flex
+            items-center gap-2
+            rounded-xl border
+            border-[#DCDDD7]
+            px-5 py-2.5 text-sm
+            font-medium text-[#737D76]
+            hover:bg-gray-50
+            disabled:cursor-not-allowed
+            disabled:opacity-50"
+        >
+          <RotateCcw size={16} />
+
+          Reset Changes
+        </button>
+
+        <button
+          type="submit"
+          disabled={
+            !isNotificationDirty ||
+            isAnySaving
+          }
+          className="inline-flex
+            items-center justify-center
+            gap-2 rounded-xl
+            bg-[#1F483A]
+            px-5 py-2.5 text-sm
+            font-medium text-white
+            transition
+            hover:bg-[#17392E]
+            disabled:cursor-not-allowed
+            disabled:opacity-50"
+        >
+          {isNotificationSaving ? (
+            <LoaderCircle
+              size={17}
+              className="animate-spin"
+            />
+          ) : (
+            <Save size={17} />
+          )}
+
+          {isNotificationSaving
+            ? "Saving..."
+            : "Save Preferences"}
+        </button>
+      </div>
+    </div>
+  )}
 
       {/* RESTORE DEFAULT SETTINGS */}
 
@@ -2790,6 +3585,64 @@ export default function AdminSettings() {
           </div>
         </section>
       )}
+
+      {/* RESTORE DEFAULT NOTIFICATION PREFERENCES */}
+
+      {isNotificationTab &&
+        savedNotificationSettings &&
+        !isNotificationLoading &&
+        !notificationLoadError && (
+          <section
+            className="rounded-2xl border
+              border-[#E2E7E2] bg-white p-5"
+          >
+            <div
+              className="flex flex-wrap
+                items-center justify-between
+                gap-4"
+            >
+              <div>
+                <h3
+                  className="font-semibold
+                    text-[#1D392F]"
+                >
+                  Restore Default Preferences
+                </h3>
+
+                <p
+                  className="mt-1 text-sm
+                    text-[#737D76]"
+                >
+                  Restore the original notification
+                  configuration for your account.
+                  Save preferences to apply the
+                  changes.
+                </p>
+              </div>
+
+              <button
+                type="button"
+                disabled={isAnySaving}
+                onClick={
+                  handleRestoreNotificationDefaults
+                }
+                className="inline-flex
+                  items-center gap-2 rounded-xl
+                  border border-amber-200
+                  bg-amber-50 px-4 py-2.5
+                  text-sm font-medium
+                  text-amber-700
+                  hover:bg-amber-100
+                  disabled:opacity-50"
+              >
+                <RotateCcw size={16} />
+
+                Restore Defaults
+              </button>
+            </div>
+          </section>
+        )}
+      </form>
     </div>
   );
 }
