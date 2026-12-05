@@ -1,5 +1,9 @@
 import StoreSettings from "../models/StoreSettings.js";
 
+import NotificationPreferences, {
+  notificationEventTypes,
+} from "../models/NotificationPreferences.js";
+
 // ==========================================
 // ALLOWED SETTINGS FIELDS
 // ==========================================
@@ -183,3 +187,228 @@ export const updateStoreSettings = async (
     next(error);
   }
 };
+
+// ==========================================
+// FORMAT NOTIFICATION PREFERENCES
+// ==========================================
+
+function formatNotificationPreferences(
+  preferences
+) {
+  const formattedPreferences = {};
+
+  for (const event of notificationEventTypes) {
+    formattedPreferences[event] = {
+      inApp:
+        preferences.notificationPreferences[event]
+          .inApp,
+
+      email:
+        preferences.notificationPreferences[event]
+          .email,
+    };
+  }
+
+  return {
+    inAppNotifications:
+      preferences.inAppNotifications,
+
+    emailNotifications:
+      preferences.emailNotifications,
+
+    notificationPreferences:
+      formattedPreferences,
+
+    salesReportFrequency:
+      preferences.salesReportFrequency,
+
+    createdAt: preferences.createdAt,
+
+    updatedAt: preferences.updatedAt,
+  };
+}
+
+// ==========================================
+// RETRIEVE OR INITIALIZE PREFERENCES
+// ==========================================
+
+async function getOrCreateNotificationPreferences(
+  userId
+) {
+  const existingPreferences =
+    await NotificationPreferences.findOne({
+      userId,
+    });
+
+  if (existingPreferences) {
+    return existingPreferences;
+  }
+
+  try {
+    return await NotificationPreferences.create({
+      userId,
+    });
+  } catch (error) {
+    // Handle simultaneous initialization
+
+    if (error.code === 11000) {
+      const preferences =
+        await NotificationPreferences.findOne({
+          userId,
+        });
+
+      if (preferences) {
+        return preferences;
+      }
+    }
+
+    throw error;
+  }
+}
+
+// ==========================================
+// GET NOTIFICATION PREFERENCES
+// GET /api/admin/notifications/preferences
+// ==========================================
+
+export const getNotificationPreferences =
+  async (req, res, next) => {
+    try {
+      const preferences =
+        await getOrCreateNotificationPreferences(
+          req.user._id
+        );
+
+      return res.status(200).json({
+        success: true,
+
+        preferences:
+          formatNotificationPreferences(
+            preferences
+          ),
+      });
+    } catch (error) {
+      next(error);
+    }
+  };
+
+  // ==========================================
+// UPDATE NOTIFICATION PREFERENCES
+// PATCH /api/admin/notifications/preferences
+// ==========================================
+
+export const updateNotificationPreferences =
+  async (req, res, next) => {
+    try {
+      const updates = req.body;
+
+      const preferences =
+        await getOrCreateNotificationPreferences(
+          req.user._id
+        );
+
+      // UPDATE MASTER CHANNELS
+
+      if (
+        updates.inAppNotifications !== undefined
+      ) {
+        preferences.inAppNotifications =
+          updates.inAppNotifications;
+      }
+
+      if (
+        updates.emailNotifications !== undefined
+      ) {
+        preferences.emailNotifications =
+          updates.emailNotifications;
+      }
+
+      // UPDATE EVENT-SPECIFIC PREFERENCES
+
+      if (
+        updates.notificationPreferences !==
+        undefined
+      ) {
+        for (const event of notificationEventTypes) {
+          const eventUpdates =
+            updates.notificationPreferences[event];
+
+          if (!eventUpdates) {
+            continue;
+          }
+
+          if (
+            eventUpdates.inApp !== undefined
+          ) {
+            preferences.notificationPreferences[
+              event
+            ].inApp = eventUpdates.inApp;
+          }
+
+          if (
+            eventUpdates.email !== undefined
+          ) {
+            preferences.notificationPreferences[
+              event
+            ].email = eventUpdates.email;
+          }
+        }
+      }
+
+      // UPDATE REPORT FREQUENCY
+
+      if (
+        updates.salesReportFrequency !==
+        undefined
+      ) {
+        preferences.salesReportFrequency =
+          updates.salesReportFrequency;
+      }
+
+      // SAVE UPDATED PREFERENCES
+
+      await preferences.save();
+
+      return res.status(200).json({
+        success: true,
+
+        message:
+          "Notification preferences updated successfully.",
+
+        preferences:
+          formatNotificationPreferences(
+            preferences
+          ),
+      });
+    } catch (error) {
+      if (
+        error.name === "ValidationError"
+      ) {
+        return res.status(400).json({
+          success: false,
+
+          message: "Validation failed.",
+
+          errors: Object.values(
+            error.errors
+          ).map((item) => ({
+            field: item.path,
+            message: item.message,
+          })),
+        });
+      }
+
+      if (
+        error.name === "VersionError"
+      ) {
+        return res.status(409).json({
+          success: false,
+
+          message:
+            "Notification preferences were updated by another request. Please reload and try again.",
+        });
+      }
+
+      next(error);
+    }
+  };

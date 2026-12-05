@@ -11,7 +11,13 @@ import {
 import {
   getStoreSettings,
   updateStoreSettings,
+  getNotificationPreferences,
+  updateNotificationPreferences,
 } from "../controllers/settingsController.js";
+
+import {
+  notificationEventTypes,
+} from "../models/NotificationPreferences.js";
 
 import {
   protect,
@@ -601,6 +607,231 @@ router.patch(
   validateRequest,
 
   updateStoreSettings
+);
+
+// ==========================================
+// GET NOTIFICATION PREFERENCES
+// ==========================================
+
+router.get(
+  "/notifications/preferences",
+  getNotificationPreferences
+);
+
+// ==========================================
+// VALIDATE NOTIFICATION PREFERENCE FIELDS
+// ==========================================
+
+const validateNotificationPreferenceFields = (
+  req,
+  res,
+  next
+) => {
+  const allowedFields = [
+    "inAppNotifications",
+    "emailNotifications",
+    "notificationPreferences",
+    "salesReportFrequency",
+  ];
+
+  const isObject = (value) =>
+    value !== null &&
+    typeof value === "object" &&
+    !Array.isArray(value);
+
+  // VALIDATE REQUEST BODY
+
+  if (!isObject(req.body)) {
+    return res.status(400).json({
+      success: false,
+      message:
+        "Notification preferences must be a JSON object.",
+    });
+  }
+
+  const fields = Object.keys(req.body);
+
+  if (fields.length === 0) {
+    return res.status(400).json({
+      success: false,
+      message:
+        "At least one notification preference is required.",
+    });
+  }
+
+  // REJECT UNSUPPORTED TOP-LEVEL FIELDS
+
+  const invalidFields = fields.filter(
+    (field) =>
+      !allowedFields.includes(field)
+  );
+
+  if (invalidFields.length > 0) {
+    return res.status(400).json({
+      success: false,
+      message:
+        "Unsupported notification preference fields.",
+      fields: invalidFields,
+    });
+  }
+
+  // VALIDATE NESTED NOTIFICATION PREFERENCES
+
+  if (
+    req.body.notificationPreferences !==
+    undefined
+  ) {
+    const preferences =
+      req.body.notificationPreferences;
+
+    if (!isObject(preferences)) {
+      return res.status(400).json({
+        success: false,
+        message:
+          "Notification preferences must be an object.",
+      });
+    }
+
+    const events = Object.keys(preferences);
+
+    if (events.length === 0) {
+      return res.status(400).json({
+        success: false,
+        message:
+          "At least one notification event is required.",
+      });
+    }
+
+    // VALIDATE EVENT TYPES
+
+    for (const event of events) {
+      if (
+        !notificationEventTypes.includes(event)
+      ) {
+        return res.status(400).json({
+          success: false,
+          message:
+            "Unsupported notification event.",
+          field: event,
+        });
+      }
+
+      const channels = preferences[event];
+
+      if (!isObject(channels)) {
+        return res.status(400).json({
+          success: false,
+          message:
+            "Notification channels must be an object.",
+          field: event,
+        });
+      }
+
+      const channelNames =
+        Object.keys(channels);
+
+      if (channelNames.length === 0) {
+        return res.status(400).json({
+          success: false,
+          message:
+            "At least one notification channel is required.",
+          field: event,
+        });
+      }
+
+      // VALIDATE CHANNELS AND VALUES
+
+      for (const channel of channelNames) {
+        if (
+          !["inApp", "email"].includes(channel)
+        ) {
+          return res.status(400).json({
+            success: false,
+            message:
+              "Unsupported notification channel.",
+            field:
+              `notificationPreferences.${event}.${channel}`,
+          });
+        }
+
+        if (
+          typeof channels[channel] !== "boolean"
+        ) {
+          return res.status(400).json({
+            success: false,
+            message:
+              "Notification channel must be a boolean.",
+            field:
+              `notificationPreferences.${event}.${channel}`,
+          });
+        }
+      }
+    }
+  }
+
+  next();
+};
+
+// ==========================================
+// UPDATE NOTIFICATION PREFERENCES
+// ==========================================
+
+router.patch(
+  "/notifications/preferences",
+
+  validateNotificationPreferenceFields,
+
+  [
+    // VALIDATE MASTER IN-APP CHANNEL
+
+    body("inAppNotifications")
+      .optional()
+      .custom((value) => {
+        if (typeof value !== "boolean") {
+          throw new Error(
+            "In-app notifications must be a boolean."
+          );
+        }
+
+        return true;
+      }),
+
+    // VALIDATE MASTER EMAIL CHANNEL
+
+    body("emailNotifications")
+      .optional()
+      .custom((value) => {
+        if (typeof value !== "boolean") {
+          throw new Error(
+            "Email notifications must be a boolean."
+          );
+        }
+
+        return true;
+      }),
+
+    // VALIDATE SALES REPORT FREQUENCY
+
+    body("salesReportFrequency")
+      .optional()
+      .isString()
+      .withMessage(
+        "Sales report frequency must be a string."
+      )
+      .bail()
+      .isIn([
+        "daily",
+        "weekly",
+        "monthly",
+      ])
+      .withMessage(
+        "Sales report frequency must be daily, weekly or monthly."
+      ),
+  ],
+
+  validateRequest,
+
+  updateNotificationPreferences
 );
 
 export default router;
