@@ -745,6 +745,23 @@ export async function updateProduct(
       }
     }
 
+     if (
+  Object.prototype.hasOwnProperty.call(
+    req.body,
+    "images"
+  ) &&
+  product.images.some(
+    (image) => Boolean(image.publicId)
+  )
+) {
+  return res.status(409).json({
+    success: false,
+
+    message:
+      "Managed images must be updated using the product image management API.",
+  });
+}
+
     for (const [field, value] of Object.entries(data)) {
       if (field === "dimensions") {
         product.dimensions = {
@@ -885,6 +902,19 @@ export async function deleteProduct(
         "Deactivate this product before deleting it."
       );
     }
+
+    if (
+  product.images.some(
+    (image) => Boolean(image.publicId)
+  )
+) {
+  return res.status(409).json({
+    success: false,
+
+    message:
+      "Remove all Cloudinary-managed images before deleting this product.",
+  });
+}
 
     // Managed image deletion is implemented
     // in Stage 6.3.
