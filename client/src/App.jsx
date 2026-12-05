@@ -25,6 +25,7 @@ import AdminAnalytics from
   "./pages/admin/AdminAnalytics";
 import AdminProfile from "./pages/admin/AdminProfile";
 import AdminSettings from "./pages/admin/AdminSettings";
+import AdminCategories from "./pages/admin/AdminCategories";
 
 // Route protection
 import ProtectedRoute from "./routes/ProtectedRoute";
@@ -264,15 +265,9 @@ export default function App() {
     {/* Category Management */}
 
     <Route
-      path="categories"
-      element={
-        <AdminPlaceholder
-          title="Category Management"
-          description="Organize product categories and subcategories."
-          icon={Layers}
-        />
-      }
-    />
+  path="categories"
+  element={<AdminCategories />}
+/>
 
     {/* Inventory Management */}
 
