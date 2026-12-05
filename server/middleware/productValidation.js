@@ -41,6 +41,75 @@ const allowedFields = [
   "isFeatured",
 ];
 
+
+export function validateUnmanagedImages(
+  req,
+  res,
+  next
+) {
+  if (
+    !Object.prototype.hasOwnProperty.call(
+      req.body || {},
+      "images"
+    )
+  ) {
+    return next();
+  }
+
+  if (!Array.isArray(req.body.images)) {
+    return res.status(400).json({
+      success: false,
+
+      message: "Images must be an array.",
+    });
+  }
+
+  const containsInvalidImage =
+    req.body.images.some((image) => {
+      if (
+        !image ||
+        typeof image !== "object" ||
+        Array.isArray(image)
+      ) {
+        return true;
+      }
+
+      const allowedFields = [
+        "url",
+        "publicId",
+        "altText",
+        "isPrimary",
+        "_id",
+      ];
+
+      const hasUnknownFields =
+        Object.keys(image).some(
+          (field) =>
+            !allowedFields.includes(field)
+        );
+
+      return (
+        hasUnknownFields ||
+        (
+          image.publicId !== undefined &&
+          image.publicId !== ""
+        )
+      );
+    });
+
+  if (containsInvalidImage) {
+    return res.status(400).json({
+      success: false,
+
+      message:
+        "Cloudinary-managed images must be added through the image upload API.",
+    });
+  }
+
+  next();
+}
+
+
 function isObject(value) {
   return (
     value !== null &&

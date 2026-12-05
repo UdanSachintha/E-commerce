@@ -60,6 +60,8 @@ import {
   notificationEventTypes,
 } from "../models/NotificationPreferences.js";
 
+import uploadRoutes from "./uploadRoutes.js";
+
 import {
   protect,
   authorize,
@@ -68,6 +70,10 @@ import {
 import {
   validateRequest,
 } from "../middleware/validateRequest.js";
+
+import {
+  validateUnmanagedImages,
+} from "../middleware/productValidation.js";
 
 const router = express.Router();
 
@@ -97,6 +103,12 @@ const passwordChangeLimiter = rateLimit({
 
 router.use(protect);
 router.use(authorize("admin"));
+
+// Product Image Management
+router.use(
+  "/products/:id/images",
+  uploadRoutes
+);
 
 // ==========================================
 // GET ADMINISTRATOR PROFILE
