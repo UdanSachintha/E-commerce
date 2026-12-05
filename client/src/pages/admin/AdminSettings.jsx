@@ -1,4 +1,8 @@
-import { useState } from "react";
+import {
+  useState,
+  useEffect,
+  useRef,
+} from "react";
 import {
   Store,
   Mail,
@@ -10,6 +14,8 @@ import {
   Info,
   AlertTriangle,
   CheckCircle2,
+  LoaderCircle,
+  AlertCircle,
   Bell,
   ShoppingBag,
   PackageX,
@@ -19,6 +25,15 @@ import {
   Star,
   ChartNoAxesCombined,
 } from "lucide-react";
+
+import {
+  getStoreSettings,
+  updateStoreSettings,
+} from "../../services/adminApi";
+
+import { useNavigate } from "react-router-dom";
+
+import useAuth from "../../hooks/useAuth";
 
 import toast from "react-hot-toast";
 
@@ -89,90 +104,114 @@ const notificationTypes = [
 // INITIAL STORE SETTINGS
 // ==========================================
 
-const initialSettings = {
-  // General information
+// ==========================================
+// DEFAULT STORE SETTINGS
+// ==========================================
+
+const initialStoreSettings = {
+  // GENERAL SETTINGS
+
   storeName: "VELORA Furniture & Living",
+
   storeDescription:
     "Modern furniture for beautiful living spaces.",
+
   website: "",
 
-  // Contact information
+  // CONTACT SETTINGS
+
   businessEmail: "",
   businessPhone: "",
   businessAddress: "",
   city: "",
   country: "Sri Lanka",
 
-  // Regional settings
+  // REGIONAL SETTINGS
+
   currency: "LKR",
   timezone: "Asia/Colombo",
   language: "en",
 
-  // Delivery settings
+  // DELIVERY SETTINGS
+
   deliveryEnabled: true,
   deliveryCharge: "1500",
+
   freeDeliveryEnabled: false,
   freeDeliveryThreshold: "100000",
+
   estimatedDeliveryDays: "5",
 
-  // Store operations
+  // OPERATION SETTINGS
+
   storeActive: true,
   maintenanceMode: false,
+
   maintenanceMessage:
     "Our store is temporarily unavailable. Please check back soon.",
+};
 
-  // Notification channels
+// ==========================================
+// DEFAULT NOTIFICATION PREFERENCES
+// ==========================================
 
-inAppNotifications: true,
-emailNotifications: true,
+const initialNotificationSettings = {
+  inAppNotifications: true,
 
-// Notification preferences
+  emailNotifications: true,
 
-notificationPreferences: {
-  newOrder: {
-    inApp: true,
-    email: true,
+  notificationPreferences: {
+    newOrder: {
+      inApp: true,
+      email: true,
+    },
+
+    orderCancellation: {
+      inApp: true,
+      email: true,
+    },
+
+    lowStock: {
+      inApp: true,
+      email: true,
+    },
+
+    outOfStock: {
+      inApp: true,
+      email: true,
+    },
+
+    payment: {
+      inApp: true,
+      email: true,
+    },
+
+    customerRegistration: {
+      inApp: true,
+      email: false,
+    },
+
+    productReview: {
+      inApp: true,
+      email: false,
+    },
+
+    salesReport: {
+      inApp: false,
+      email: true,
+    },
   },
 
-  orderCancellation: {
-    inApp: true,
-    email: true,
-  },
+  salesReportFrequency: "weekly",
+};
 
-  lowStock: {
-    inApp: true,
-    email: true,
-  },
+// ==========================================
+// COMBINED FRONTEND DEFAULTS
+// ==========================================
 
-  outOfStock: {
-    inApp: true,
-    email: true,
-  },
-
-  payment: {
-    inApp: true,
-    email: true,
-  },
-
-  customerRegistration: {
-    inApp: true,
-    email: false,
-  },
-
-  productReview: {
-    inApp: true,
-    email: false,
-  },
-
-  salesReport: {
-    inApp: false,
-    email: true,
-  },
-},
-
-// Report configuration
-
-salesReportFrequency: "weekly",
+const initialSettings = {
+  ...initialStoreSettings,
+  ...initialNotificationSettings,
 };
 
 const settingsTabs = [
@@ -209,6 +248,129 @@ const settingsTabs = [
   },
 ];
 
+// ==========================================
+// EXTRACT STORE SETTINGS
+// ==========================================
+
+function extractStoreSettings(settings) {
+  return Object.fromEntries(
+    Object.keys(initialStoreSettings).map(
+      (key) => [key, settings[key]]
+    )
+  );
+}
+
+// ==========================================
+// CONVERT BACKEND SETTINGS TO FORM DATA
+// ==========================================
+
+function normalizeStoreSettings(data) {
+  const normalized = {
+    ...initialStoreSettings,
+  };
+
+  for (const key of Object.keys(
+    initialStoreSettings
+  )) {
+    if (data[key] !== undefined) {
+      normalized[key] = data[key];
+    }
+  }
+
+  return {
+    ...normalized,
+
+    deliveryCharge: String(
+      normalized.deliveryCharge
+    ),
+
+    freeDeliveryThreshold: String(
+      normalized.freeDeliveryThreshold
+    ),
+
+    estimatedDeliveryDays: String(
+      normalized.estimatedDeliveryDays
+    ),
+  };
+}
+
+// ==========================================
+// PREPARE STORE SETTINGS API PAYLOAD
+// ==========================================
+
+function createStoreSettingsPayload(
+  settings
+) {
+  const storeSettings =
+    extractStoreSettings(settings);
+
+  return {
+    ...storeSettings,
+
+    storeName:
+      storeSettings.storeName.trim(),
+
+    storeDescription:
+      storeSettings.storeDescription.trim(),
+
+    website:
+      storeSettings.website.trim(),
+
+    businessEmail:
+      storeSettings.businessEmail
+        .trim()
+        .toLowerCase(),
+
+    businessPhone:
+      storeSettings.businessPhone.trim(),
+
+    businessAddress:
+      storeSettings.businessAddress.trim(),
+
+    city:
+      storeSettings.city.trim(),
+
+    maintenanceMessage:
+      storeSettings.maintenanceMessage.trim(),
+
+    deliveryCharge: Number(
+      storeSettings.deliveryCharge
+    ),
+
+    freeDeliveryThreshold: Number(
+      storeSettings.freeDeliveryThreshold
+    ),
+
+    estimatedDeliveryDays: Number(
+      storeSettings.estimatedDeliveryDays
+    ),
+  };
+}
+
+// ==========================================
+// FORMAT BACKEND VALIDATION ERRORS
+// ==========================================
+
+function getApiFieldErrors(error) {
+  const validationErrors =
+    error.response?.data?.errors;
+
+  if (!Array.isArray(validationErrors)) {
+    return {};
+  }
+
+  const fieldErrors = {};
+
+  for (const item of validationErrors) {
+    const field = item.field || item.path;
+
+    if (field && !fieldErrors[field]) {
+      fieldErrors[field] = item.message;
+    }
+  }
+
+  return fieldErrors;
+}
 // ==========================================
 // SETTINGS FIELD
 // ==========================================
@@ -1337,29 +1499,135 @@ function NotificationSettings({
 // ADMIN SETTINGS PAGE
 // ==========================================
 
+// ==========================================
+// ADMINISTRATOR SETTINGS PAGE
+// ==========================================
+
 export default function AdminSettings() {
+  const navigate = useNavigate();
+
+  const { clearSession } = useAuth();
+
+  // ========================================
+  // STATE MANAGEMENT
+  // ========================================
+
   const [activeTab, setActiveTab] =
     useState("general");
 
   const [settings, setSettings] =
-    useState({ ...initialSettings });
+    useState(() => ({
+      ...initialSettings,
+    }));
 
-  const [errors, setErrors] = useState({});
-
-  const [previewSettings, setPreviewSettings] =
+  const [savedSettings, setSavedSettings] =
     useState(null);
 
+  const [errors, setErrors] =
+    useState({});
+
+  const [isLoading, setIsLoading] =
+    useState(true);
+
+  const [isSaving, setIsSaving] =
+    useState(false);
+
+  const [loadError, setLoadError] =
+    useState("");
+
+  const [saveError, setSaveError] =
+    useState("");
+
+  const [retryCount, setRetryCount] =
+    useState(0);
+
+  const submittingRef = useRef(false);
+
+  // ========================================
+  // DETECT UNSAVED CHANGES
+  // ========================================
+
   const isDirty =
-    JSON.stringify(settings) !==
+    savedSettings !== null &&
     JSON.stringify(
-      previewSettings || initialSettings
-    );
+      extractStoreSettings(settings)
+    ) !== JSON.stringify(savedSettings);
+
+  const isNotificationTab =
+    activeTab === "notifications";
 
   // ========================================
-  // INPUT CHANGE
+  // LOAD STORE SETTINGS
   // ========================================
 
-  function handleChange(event) {
+  useEffect(() => {
+    let active = true;
+
+    const loadSettings = async () => {
+      setIsLoading(true);
+      setLoadError("");
+
+      try {
+        const response =
+          await getStoreSettings();
+
+        if (!active) {
+          return;
+        }
+
+        const normalized =
+          normalizeStoreSettings(
+            response.settings
+          );
+
+        setSettings((previous) => ({
+          ...previous,
+          ...normalized,
+        }));
+
+        setSavedSettings(normalized);
+
+        setErrors({});
+      } catch (error) {
+        if (!active) {
+          return;
+        }
+
+        if (error.response?.status === 401) {
+          clearSession();
+
+          navigate("/login", {
+            replace: true,
+          });
+
+          return;
+        }
+
+        setLoadError(
+          error.response?.data?.message ||
+            "Unable to retrieve store settings."
+        );
+      } finally {
+        if (active) {
+          setIsLoading(false);
+        }
+      }
+    };
+
+    loadSettings();
+
+    return () => {
+      active = false;
+    };
+  }, [retryCount, clearSession, navigate]);
+
+  // ========================================
+  // HANDLE TEXT INPUTS
+  // ========================================
+
+  const handleChange = (event) => {
+    if (submittingRef.current) return;
+
     const { name, value } = event.target;
 
     setSettings((previous) => ({
@@ -1371,255 +1639,406 @@ export default function AdminSettings() {
       ...previous,
       [name]: "",
     }));
-  }
+
+    setSaveError("");
+  };
 
   // ========================================
-  // TOGGLE CHANGE
+  // HANDLE TOGGLE SWITCHES
   // ========================================
 
-  function handleToggle(name, value) {
-    setSettings((previous) => ({
+  const handleToggle = (name, value) => {
+  if (submittingRef.current) return;
+
+  setSettings((previous) => {
+    const updated = {
       ...previous,
       [name]: value,
-    }));
+    };
 
-    setErrors({});
-  }
+    // RESTORE VALID VALUES WHEN
+    // DISABLING DELIVERY
 
-  // ==========================================
-// INDIVIDUAL NOTIFICATION CHANGE
-// ==========================================
-
-function handleNotificationChange(
-  notificationId,
-  channel,
-  value
-) {
-  setSettings((previous) => ({
-    ...previous,
-
-    notificationPreferences: {
-      ...previous.notificationPreferences,
-
-      [notificationId]: {
-        ...previous.notificationPreferences[
-          notificationId
-        ],
-
-        [channel]: value,
-      },
-    },
-  }));
-}
-
-// ==========================================
-// BULK NOTIFICATION CHANGE
-// ==========================================
-
-function handleBulkNotificationChange(value) {
-  setSettings((previous) => ({
-    ...previous,
-
-    notificationPreferences: Object.fromEntries(
-      notificationTypes.map((item) => [
-        item.id,
-        {
-          inApp: value,
-          email: value,
-        },
-      ])
-    ),
-  }));
-}
-
-  // ========================================
-  // FORM VALIDATION
-  // ========================================
-
-  function validateSettings() {
-    const newErrors = {};
-
-    // General information
-
-    const storeName = settings.storeName.trim();
-
-    if (!storeName) {
-      newErrors.storeName =
-        "Store name is required.";
-    } else if (
-      storeName.length < 2 ||
-      storeName.length > 100
+    if (
+      name === "deliveryEnabled" &&
+      !value
     ) {
-      newErrors.storeName =
-        "Store name must contain 2–100 characters.";
+      updated.deliveryCharge =
+        savedSettings?.deliveryCharge ??
+        initialStoreSettings.deliveryCharge;
+
+      updated.estimatedDeliveryDays =
+        savedSettings?.estimatedDeliveryDays ??
+        initialStoreSettings.estimatedDeliveryDays;
+
+      updated.freeDeliveryThreshold =
+        savedSettings?.freeDeliveryThreshold ??
+        initialStoreSettings.freeDeliveryThreshold;
     }
 
-    if (settings.storeDescription.length > 500) {
-      newErrors.storeDescription =
-        "Description cannot exceed 500 characters.";
+    // RESTORE VALID THRESHOLD WHEN
+    // DISABLING FREE DELIVERY
+
+    if (
+      name === "freeDeliveryEnabled" &&
+      !value
+    ) {
+      updated.freeDeliveryThreshold =
+        savedSettings?.freeDeliveryThreshold ??
+        initialStoreSettings.freeDeliveryThreshold;
+    }
+
+    return updated;
+  });
+
+  setErrors((previous) => {
+    const updatedErrors = {
+      ...previous,
+      [name]: "",
+    };
+
+    if (
+      name === "deliveryEnabled" &&
+      !value
+    ) {
+      delete updatedErrors.deliveryCharge;
+      delete updatedErrors.estimatedDeliveryDays;
+      delete updatedErrors.freeDeliveryThreshold;
+    }
+
+    if (
+      name === "freeDeliveryEnabled" &&
+      !value
+    ) {
+      delete updatedErrors.freeDeliveryThreshold;
+    }
+
+    return updatedErrors;
+  });
+
+  setSaveError("");
+};
+
+  // ========================================
+  // NOTIFICATION UI HANDLERS
+  // ========================================
+
+  const handleNotificationChange = (
+    notificationId,
+    channel,
+    value
+  ) => {
+    if (submittingRef.current) return;
+
+    setSettings((previous) => ({
+      ...previous,
+
+      notificationPreferences: {
+        ...previous.notificationPreferences,
+
+        [notificationId]: {
+          ...previous.notificationPreferences[
+            notificationId
+          ],
+
+          [channel]: value,
+        },
+      },
+    }));
+  };
+
+  const handleBulkNotificationChange = (
+    value
+  ) => {
+    if (submittingRef.current) return;
+
+    setSettings((previous) => ({
+      ...previous,
+
+      notificationPreferences:
+        Object.fromEntries(
+          notificationTypes.map(
+            (notification) => [
+              notification.id,
+
+              {
+                inApp: value,
+                email: value,
+              },
+            ]
+          )
+        ),
+    }));
+  };
+
+  // ========================================
+  // VALIDATE STORE SETTINGS
+  // ========================================
+
+  const validateSettings = () => {
+    const nextErrors = {};
+
+    // GENERAL SETTINGS
+
+    if (!settings.storeName.trim()) {
+      nextErrors.storeName =
+        "Store name is required.";
+    } else if (
+      settings.storeName.trim().length < 2
+    ) {
+      nextErrors.storeName =
+        "Store name must contain at least 2 characters.";
+    } else if (
+      settings.storeName.trim().length > 100
+    ) {
+      nextErrors.storeName =
+        "Store name cannot exceed 100 characters.";
+    }
+
+    if (
+      settings.storeDescription.length > 500
+    ) {
+      nextErrors.storeDescription =
+        "Store description cannot exceed 500 characters.";
     }
 
     if (settings.website.trim()) {
       try {
-        const url = new URL(
+        const website = new URL(
           settings.website.trim()
         );
 
         if (
           !["http:", "https:"].includes(
-            url.protocol
+            website.protocol
           )
         ) {
           throw new Error("Invalid protocol");
         }
+
+        if (settings.website.length > 2048) {
+          nextErrors.website =
+            "Website URL is too long.";
+        }
       } catch {
-        newErrors.website =
-          "Enter a valid HTTP or HTTPS website URL.";
+        nextErrors.website =
+          "Enter a valid website URL using HTTP or HTTPS.";
       }
     }
 
-    // Contact information
+    // CONTACT SETTINGS
 
-    if (
-      settings.businessEmail.trim() &&
-      !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(
-        settings.businessEmail.trim()
-      )
-    ) {
-      newErrors.businessEmail =
-        "Enter a valid business email.";
+    if (settings.businessEmail.trim()) {
+      const emailPattern =
+        /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
+      if (
+        !emailPattern.test(
+          settings.businessEmail.trim()
+        ) ||
+        settings.businessEmail.length > 254
+      ) {
+        nextErrors.businessEmail =
+          "Enter a valid business email address.";
+      }
     }
 
     if (settings.businessPhone.trim()) {
-      const phone = settings.businessPhone
-        .trim()
-        .replace(/[\s()-]/g, "");
+      const normalizedPhone =
+        settings.businessPhone.replace(
+          /[\s()-]/g,
+          ""
+        );
 
-      if (!/^\+?[0-9]{7,15}$/.test(phone)) {
-        newErrors.businessPhone =
+      const phonePattern =
+        /^\+?[0-9]{7,15}$/;
+
+      if (
+        !phonePattern.test(normalizedPhone) ||
+        settings.businessPhone.length > 30
+      ) {
+        nextErrors.businessPhone =
           "Enter a valid business phone number.";
       }
     }
 
-    // Delivery settings
-
-    if (settings.deliveryEnabled) {
-      const charge = Number(
-        settings.deliveryCharge
-      );
-
-      const days = Number(
-        settings.estimatedDeliveryDays
-      );
-
-      if (
-        settings.deliveryCharge.trim() === "" ||
-        !Number.isFinite(charge) ||
-        charge < 0
-      ) {
-        newErrors.deliveryCharge =
-          "Enter a valid non-negative delivery charge.";
-      }
-
-      if (
-        !Number.isInteger(days) ||
-        days < 1
-      ) {
-        newErrors.estimatedDeliveryDays =
-          "Enter a whole number of at least 1 day.";
-      }
-
-      if (settings.freeDeliveryEnabled) {
-        const threshold = Number(
-          settings.freeDeliveryThreshold
-        );
-
-        if (
-          settings.freeDeliveryThreshold.trim() === "" ||
-          !Number.isFinite(threshold) ||
-          threshold < 0
-        ) {
-          newErrors.freeDeliveryThreshold =
-            "Enter a valid minimum order amount.";
-        }
-      }
+    if (
+      settings.businessAddress.length > 500
+    ) {
+      nextErrors.businessAddress =
+        "Business address cannot exceed 500 characters.";
     }
 
-    // Maintenance settings
+    if (settings.city.length > 100) {
+      nextErrors.city =
+        "City cannot exceed 100 characters.";
+    }
+
+    // REGIONAL SETTINGS
+
+    if (
+      !["LKR", "USD", "GBP", "EUR"].includes(
+        settings.currency
+      )
+    ) {
+      nextErrors.currency =
+        "Select a supported currency.";
+    }
+
+    if (
+      ![
+        "Asia/Colombo",
+        "Asia/Kolkata",
+        "UTC",
+        "Europe/London",
+      ].includes(settings.timezone)
+    ) {
+      nextErrors.timezone =
+        "Select a supported timezone.";
+    }
+
+    if (
+      !["en", "si", "ta"].includes(
+        settings.language
+      )
+    ) {
+      nextErrors.language =
+        "Select a supported language.";
+    }
+
+    // DELIVERY SETTINGS
+
+    const deliveryCharge = Number(
+      settings.deliveryCharge
+    );
+
+    if (
+      String(settings.deliveryCharge).trim() === "" ||
+      !Number.isFinite(deliveryCharge) ||
+      deliveryCharge < 0
+    ) {
+      nextErrors.deliveryCharge =
+        "Enter a valid delivery charge of zero or greater.";
+    }
+
+    const freeDeliveryThreshold = Number(
+      settings.freeDeliveryThreshold
+    );
+
+    if (
+      String(settings.freeDeliveryThreshold)
+        .trim() === "" ||
+      !Number.isFinite(
+        freeDeliveryThreshold
+      ) ||
+      freeDeliveryThreshold < 0
+    ) {
+      nextErrors.freeDeliveryThreshold =
+        "Enter a valid free delivery threshold.";
+    }
+
+    const estimatedDeliveryDays = Number(
+      settings.estimatedDeliveryDays
+    );
+
+    if (
+      String(settings.estimatedDeliveryDays)
+        .trim() === "" ||
+      !Number.isInteger(
+        estimatedDeliveryDays
+      ) ||
+      estimatedDeliveryDays < 1 ||
+      estimatedDeliveryDays > 365
+    ) {
+      nextErrors.estimatedDeliveryDays =
+        "Estimated delivery days must be between 1 and 365.";
+    }
+
+    // OPERATION SETTINGS
 
     if (
       settings.maintenanceMode &&
       !settings.maintenanceMessage.trim()
     ) {
-      newErrors.maintenanceMessage =
+      nextErrors.maintenanceMessage =
         "Maintenance message is required.";
     }
 
-    // Notification settings validation
+    if (
+      settings.maintenanceMessage.length > 500
+    ) {
+      nextErrors.maintenanceMessage =
+        "Maintenance message cannot exceed 500 characters.";
+    }
 
-const validReportFrequencies = [
-  "daily",
-  "weekly",
-  "monthly",
-];
+    setErrors(nextErrors);
 
-if (
-  !validReportFrequencies.includes(
-    settings.salesReportFrequency
-  )
-) {
-  newErrors.salesReportFrequency =
-    "Select a valid report frequency.";
-}
-
-    setErrors(newErrors);
-
-    return newErrors;
-  }
+    return nextErrors;
+  };
 
   // ========================================
-  // FIND FIRST INVALID SECTION
+  // FIND TAB CONTAINING VALIDATION ERRORS
   // ========================================
 
-  function findErrorTab(validationErrors) {
-    const fieldsByTab = {
+  const findErrorTab = (
+    validationErrors
+  ) => {
+    const tabFields = {
       general: [
         "storeName",
         "storeDescription",
         "website",
       ],
+
       contact: [
         "businessEmail",
         "businessPhone",
+        "businessAddress",
+        "city",
+        "country",
       ],
+
+      regional: [
+        "currency",
+        "timezone",
+        "language",
+      ],
+
       delivery: [
         "deliveryCharge",
-        "estimatedDeliveryDays",
         "freeDeliveryThreshold",
+        "estimatedDeliveryDays",
       ],
+
       operations: [
         "maintenanceMessage",
       ],
-
-      notifications: [
-        "salesReportFrequency",
-      ],
     };
 
-    return Object.keys(fieldsByTab).find(
+    return Object.keys(tabFields).find(
       (tab) =>
-        fieldsByTab[tab].some(
-          (field) => validationErrors[field]
+        tabFields[tab].some(
+          (field) =>
+            Boolean(validationErrors[field])
         )
     );
-  }
+  };
 
   // ========================================
-  // PREVIEW SETTINGS
+  // SAVE STORE SETTINGS
   // ========================================
 
-  function handleSubmit(event) {
+  const handleSubmit = async (event) => {
     event.preventDefault();
+
+    if (
+      submittingRef.current ||
+      isNotificationTab ||
+      !isDirty ||
+      !savedSettings
+    ) {
+      return;
+    }
 
     const validationErrors =
       validateSettings();
@@ -1641,195 +2060,416 @@ if (
       return;
     }
 
-    setPreviewSettings({ ...settings });
+    submittingRef.current = true;
 
-    toast.success(
-      "Settings preview updated. No database changes were made."
-    );
-  }
+    setIsSaving(true);
+    setSaveError("");
+
+    try {
+      const payload =
+        createStoreSettingsPayload(settings);
+
+      // SEND ONLY CHANGED STORE FIELDS
+
+      const changedFields =
+        Object.fromEntries(
+          Object.entries(payload).filter(
+            ([key]) =>
+              settings[key] !==
+              savedSettings[key]
+          )
+        );
+
+      if (
+        Object.keys(changedFields).length === 0
+      ) {
+        return;
+      }
+
+      const response =
+        await updateStoreSettings(
+          changedFields
+        );
+
+      const normalized =
+        normalizeStoreSettings(
+          response.settings
+        );
+
+      setSettings((previous) => ({
+        ...previous,
+        ...normalized,
+      }));
+
+      setSavedSettings(normalized);
+
+      setErrors({});
+
+      toast.success(
+        response.message ||
+          "Store settings updated successfully."
+      );
+    } catch (error) {
+      if (error.response?.status === 401) {
+        clearSession();
+
+        navigate("/login", {
+          replace: true,
+        });
+
+        return;
+      }
+
+      const fieldErrors =
+        getApiFieldErrors(error);
+
+      setErrors(fieldErrors);
+
+      const errorTab =
+        findErrorTab(fieldErrors);
+
+      if (errorTab) {
+        setActiveTab(errorTab);
+      }
+
+      const message =
+        error.response?.data?.message ||
+        "Unable to save store settings.";
+
+      setSaveError(message);
+
+      toast.error(message);
+    } finally {
+      submittingRef.current = false;
+
+      setIsSaving(false);
+    }
+  };
 
   // ========================================
-  // RESET CHANGES
+  // RESET UNSAVED STORE CHANGES
   // ========================================
 
-  function handleReset() {
-    setSettings({
-      ...(previewSettings || initialSettings),
-    });
+  const handleReset = () => {
+    if (
+      submittingRef.current ||
+      !savedSettings
+    ) {
+      return;
+    }
+
+    setSettings((previous) => ({
+      ...previous,
+      ...savedSettings,
+    }));
 
     setErrors({});
-
-    toast.success("Unsaved changes discarded.");
-  }
-
-  function handleRestoreDefaults() {
-    setSettings({ ...initialSettings });
-    setPreviewSettings(null);
-    setErrors({});
+    setSaveError("");
 
     toast.success(
-      "Default preview settings restored."
+      "Unsaved store changes discarded."
     );
-  }
+  };
 
   // ========================================
-  // RENDER ACTIVE SECTION
+  // RESTORE DEFAULT STORE SETTINGS
+  // ========================================
+
+  const handleRestoreDefaults = () => {
+    if (submittingRef.current) return;
+
+    setSettings((previous) => ({
+      ...previous,
+      ...initialStoreSettings,
+    }));
+
+    setErrors({});
+    setSaveError("");
+
+    toast.success(
+      "Default values restored to the form. Save settings to apply them."
+    );
+  };
+
+  // ========================================
+  // RESET NOTIFICATION PREVIEW
+  // ========================================
+
+  const handleResetNotifications = () => {
+    setSettings((previous) => ({
+      ...previous,
+      ...initialNotificationSettings,
+    }));
+
+    toast.success(
+      "Notification preview reset."
+    );
+  };
+
+  // ========================================
+  // RETRY FAILED REQUEST
+  // ========================================
+
+  const handleRetry = () => {
+    setRetryCount(
+      (previous) => previous + 1
+    );
+  };
+
+  // ========================================
+  // SETTINGS SECTION PROPS
   // ========================================
 
   const sectionProps = {
-  settings,
-  errors,
-  onChange: handleChange,
-  onToggle: handleToggle,
+    settings,
+    errors,
 
-  onNotificationChange:
-    handleNotificationChange,
+    onChange: handleChange,
 
-  onBulkNotificationChange:
-    handleBulkNotificationChange,
-};
+    onToggle: handleToggle,
 
-  function renderSection() {
-  switch (activeTab) {
-    case "general":
-      return (
-        <GeneralSettings {...sectionProps} />
-      );
+    onNotificationChange:
+      handleNotificationChange,
 
-    case "contact":
-      return (
-        <ContactSettings {...sectionProps} />
-      );
-
-    case "regional":
-      return (
-        <RegionalSettings {...sectionProps} />
-      );
-
-    case "delivery":
-      return (
-        <DeliverySettings {...sectionProps} />
-      );
-
-    case "operations":
-      return (
-        <OperationSettings {...sectionProps} />
-      );
-
-    case "notifications":
-      return (
-        <NotificationSettings {...sectionProps} />
-      );
-
-    default:
-      return (
-        <GeneralSettings {...sectionProps} />
-      );
-  }
-}
+    onBulkNotificationChange:
+      handleBulkNotificationChange,
+  };
 
   // ========================================
-  // PAGE UI
+  // RENDER ACTIVE SETTINGS TAB
+  // ========================================
+
+  const renderSection = () => {
+    switch (activeTab) {
+      case "general":
+        return (
+          <GeneralSettings
+            {...sectionProps}
+          />
+        );
+
+      case "contact":
+        return (
+          <ContactSettings
+            {...sectionProps}
+          />
+        );
+
+      case "regional":
+        return (
+          <RegionalSettings
+            {...sectionProps}
+          />
+        );
+
+      case "delivery":
+        return (
+          <DeliverySettings
+            {...sectionProps}
+          />
+        );
+
+      case "operations":
+        return (
+          <OperationSettings
+            {...sectionProps}
+          />
+        );
+
+      case "notifications":
+        return (
+          <NotificationSettings
+            {...sectionProps}
+          />
+        );
+
+      default:
+        return (
+          <GeneralSettings
+            {...sectionProps}
+          />
+        );
+    }
+  };
+
+  // ========================================
+  // LOADING STATE
+  // ========================================
+
+  if (isLoading) {
+    return (
+      <div
+        role="status"
+        className="flex min-h-[60vh]
+          flex-col items-center
+          justify-center gap-4"
+      >
+        <LoaderCircle
+          size={36}
+          className="animate-spin
+            text-[#1F483A]"
+        />
+
+        <p className="text-sm text-[#737D76]">
+          Loading store settings...
+        </p>
+      </div>
+    );
+  }
+
+  // ========================================
+  // LOADING ERROR STATE
+  // ========================================
+
+  if (loadError || !savedSettings) {
+    return (
+      <div
+        className="flex min-h-[60vh]
+          items-center justify-center p-4"
+      >
+        <div
+          className="w-full max-w-md
+            rounded-2xl border
+            border-[#E2E7E2] bg-white
+            p-8 text-center"
+        >
+          <div
+            className="mx-auto mb-4
+              flex h-14 w-14 items-center
+              justify-center rounded-full
+              bg-red-50 text-red-500"
+          >
+            <AlertCircle size={28} />
+          </div>
+
+          <h2
+            className="text-lg font-semibold
+              text-[#1D392F]"
+          >
+            Unable to Load Settings
+          </h2>
+
+          <p
+            role="alert"
+            className="mt-2 text-sm
+              text-[#737D76]"
+          >
+            {loadError ||
+              "Store settings are unavailable."}
+          </p>
+
+          <button
+            type="button"
+            onClick={handleRetry}
+            className="mt-6 inline-flex
+              items-center gap-2 rounded-xl
+              bg-[#1F483A] px-5 py-3
+              text-sm font-medium
+              text-white hover:bg-[#17392E]"
+          >
+            <RefreshCw size={16} />
+
+            Try Again
+          </button>
+        </div>
+      </div>
+    );
+  }
+
+  // ========================================
+  // MAIN SETTINGS PAGE
   // ========================================
 
   return (
     <div className="space-y-6">
-      {/* Page heading */}
+      {/* PAGE HEADING */}
 
       <div>
         <p
-          className="text-xs font-semibold uppercase
-            tracking-[0.18em] text-[#547E6B]"
+          className="mb-2 text-xs
+            font-semibold uppercase
+            tracking-wider text-[#737D76]"
         >
           Store Management
         </p>
 
         <h1
-          className="mt-2 text-3xl font-semibold
-            text-[#1D392F] sm:text-4xl"
+          className="text-2xl font-semibold
+            text-[#1D392F] sm:text-3xl"
         >
           Store Settings
         </h1>
 
-        <p className="mt-2 text-sm text-gray-500">
-          Manage your business information,
-          delivery options and store preferences.
+        <p
+          className="mt-2 text-sm
+            text-[#737D76]"
+        >
+          Manage your store configuration,
+          delivery preferences and
+          operational settings.
         </p>
       </div>
 
-      {/* Store banner */}
+      {/* STORE BANNER */}
 
-      <section
+      <div
         className="relative overflow-hidden
           rounded-2xl bg-[#1F483A]
           p-6 text-white sm:p-8"
       >
         <div
-          aria-hidden="true"
-          className="pointer-events-none absolute
-            -right-20 -top-32 h-80 w-80
-            rounded-full border border-white/10"
+          className="pointer-events-none
+            absolute -right-16 -top-16
+            h-56 w-56 rounded-full
+            bg-white/5"
         />
 
         <div
-          className="relative flex flex-col gap-4
-            sm:flex-row sm:items-center"
+          className="relative flex
+            items-center gap-4"
         >
           <div
-            className="flex h-16 w-16 shrink-0
-              items-center justify-center rounded-2xl
-              border border-white/20 bg-white/10"
+            className="flex h-16 w-16
+              shrink-0 items-center
+              justify-center rounded-2xl
+              bg-white/10"
           >
-            <Store size={32} />
+            <Store size={30} />
           </div>
 
-          <div className="min-w-0 flex-1">
+          <div>
             <p
               className="text-xs uppercase
-                tracking-[0.15em] text-white/60"
+                tracking-wider text-white/60"
             >
-              Business Configuration
+              Your Store
             </p>
 
             <h2
-              className="mt-2 break-words text-xl
+              className="mt-1 text-xl
                 font-semibold sm:text-2xl"
             >
-              {settings.storeName || "Your Store"}
+              {savedSettings.storeName}
             </h2>
 
-            <p className="mt-1 text-sm text-white/70">
-              Store information and operational preferences
+            <p
+              className="mt-2 text-sm
+                text-white/70"
+            >
+              Manage your business
+              configuration in one place.
             </p>
           </div>
         </div>
-      </section>
-
-      {/* Preview notice */}
-
-      <div
-        className="flex items-start gap-3
-          rounded-xl border border-blue-100
-          bg-blue-50 p-4 text-sm text-blue-700"
-      >
-        <Info
-          size={18}
-          className="mt-0.5 shrink-0"
-        />
-
-        <p>
-          Store settings are currently in preview
-          mode. Changes do not affect the live
-          storefront and are not saved to the database.
-        </p>
       </div>
 
-      {/* Settings navigation */}
+      {/* SETTINGS TABS */}
 
       <nav
-        aria-label="Store settings sections"
-        className="flex flex-wrap gap-2
-          rounded-xl border border-[#E2E7E2]
+        aria-label="Settings sections"
+        className="flex gap-2
+          overflow-x-auto rounded-2xl
+          border border-[#E2E7E2]
           bg-white p-2"
       >
         {settingsTabs.map((tab) => {
@@ -1842,139 +2482,314 @@ if (
             <button
               key={tab.id}
               type="button"
+              disabled={isSaving}
               aria-pressed={isActive}
               onClick={() =>
                 setActiveTab(tab.id)
               }
-              className={`inline-flex items-center
-                gap-2 rounded-lg px-4 py-3
+              className={`flex shrink-0
+                items-center gap-2
+                rounded-xl px-4 py-3
                 text-sm font-medium
-                transition-colors
+                transition
+                disabled:opacity-60
                 ${
                   isActive
                     ? "bg-[#1F483A] text-white"
-                    : "text-gray-600 hover:bg-[#E8EEE5] hover:text-[#1F483A]"
+                    : "text-[#737D76] hover:bg-[#E8EEE5] hover:text-[#1F483A]"
                 }`}
             >
               <Icon size={17} />
+
               {tab.label}
             </button>
           );
         })}
       </nav>
 
-      {/* Settings form */}
+      {/* NOTIFICATION INTEGRATION NOTICE */}
+
+      {isNotificationTab && (
+        <div
+          className="flex items-start
+            gap-3 rounded-xl border
+            border-blue-200 bg-blue-50
+            p-4 text-sm text-blue-700"
+        >
+          <Info
+            size={20}
+            className="shrink-0"
+          />
+
+          <div>
+            <p className="font-medium">
+              Notification Preferences Preview
+            </p>
+
+            <p className="mt-1">
+              Notification preferences are
+              not yet connected to the
+              database. Changes in this
+              tab are temporary.
+            </p>
+          </div>
+        </div>
+      )}
+
+      {/* SAVE ERROR */}
+
+      {saveError && !isNotificationTab && (
+        <div
+          role="alert"
+          className="flex items-start
+            gap-3 rounded-xl border
+            border-red-200 bg-red-50
+            p-4 text-sm text-red-700"
+        >
+          <AlertCircle
+            size={20}
+            className="shrink-0"
+          />
+
+          <div>
+            <p className="font-medium">
+              Unable to Save Settings
+            </p>
+
+            <p className="mt-1">
+              {saveError}
+            </p>
+          </div>
+        </div>
+      )}
+
+      {/* SETTINGS FORM */}
 
       <form
         onSubmit={handleSubmit}
         noValidate
         className="space-y-6"
       >
-        {renderSection()}
-
-        {/* Form status and actions */}
-
-        <div
-          className="flex flex-col gap-4
-            rounded-xl border border-[#E2E7E2]
-            bg-white p-5 lg:flex-row
-            lg:items-center lg:justify-between"
+        <fieldset
+          disabled={isSaving}
+          className="min-w-0 space-y-6"
         >
-          <div>
-            {isDirty ? (
-              <div
-                className="flex items-center gap-2
-                  text-sm text-amber-600"
-              >
-                <AlertTriangle size={16} />
-                Unpreviewed changes
-              </div>
-            ) : previewSettings ? (
-              <div
-                className="flex items-center gap-2
-                  text-sm text-emerald-600"
-              >
-                <CheckCircle2 size={16} />
-                Preview is up to date
-              </div>
-            ) : (
-              <p className="text-sm text-gray-500">
-                No changes made
-              </p>
-            )}
+          {renderSection()}
+        </fieldset>
 
-            <p className="mt-1 text-xs text-gray-400">
-              Settings are not permanently saved.
-            </p>
+        {/* STORE SETTINGS ACTIONS */}
+
+        {!isNotificationTab && (
+          <div
+            className="flex flex-wrap
+              items-center justify-between
+              gap-4 rounded-2xl border
+              border-[#E2E7E2] bg-white p-5"
+          >
+            {/* SAVE STATUS */}
+
+            <div
+              className="flex items-center
+                gap-2"
+            >
+              {isSaving ? (
+                <>
+                  <LoaderCircle
+                    size={18}
+                    className="animate-spin
+                      text-[#1F483A]"
+                  />
+
+                  <span
+                    className="text-sm
+                      text-[#737D76]"
+                  >
+                    Saving settings...
+                  </span>
+                </>
+              ) : isDirty ? (
+                <>
+                  <span
+                    className="h-2.5 w-2.5
+                      rounded-full bg-amber-500"
+                  />
+
+                  <span
+                    className="text-sm
+                      font-medium text-amber-700"
+                  >
+                    Unsaved changes
+                  </span>
+                </>
+              ) : (
+                <>
+                  <CheckCircle2
+                    size={18}
+                    className="text-green-600"
+                  />
+
+                  <span
+                    className="text-sm
+                      text-green-700"
+                  >
+                    All changes saved
+                  </span>
+                </>
+              )}
+            </div>
+
+            {/* ACTION BUTTONS */}
+
+            <div
+              className="flex flex-wrap
+                items-center gap-3"
+            >
+              <button
+                type="button"
+                onClick={handleReset}
+                disabled={
+                  !isDirty || isSaving
+                }
+                className="inline-flex
+                  items-center gap-2
+                  rounded-xl border
+                  border-[#DCDDD7]
+                  px-5 py-2.5 text-sm
+                  font-medium
+                  text-[#737D76]
+                  hover:bg-gray-50
+                  disabled:cursor-not-allowed
+                  disabled:opacity-50"
+              >
+                <RotateCcw size={16} />
+
+                Reset Changes
+              </button>
+
+              <button
+                type="submit"
+                disabled={
+                  !isDirty || isSaving
+                }
+                className="inline-flex
+                  items-center justify-center
+                  gap-2 rounded-xl
+                  bg-[#1F483A] px-5 py-2.5
+                  text-sm font-medium
+                  text-white transition
+                  hover:bg-[#17392E]
+                  disabled:cursor-not-allowed
+                  disabled:opacity-50"
+              >
+                {isSaving ? (
+                  <LoaderCircle
+                    size={17}
+                    className="animate-spin"
+                  />
+                ) : (
+                  <Save size={17} />
+                )}
+
+                {isSaving
+                  ? "Saving..."
+                  : "Save Settings"}
+              </button>
+            </div>
           </div>
+        )}
 
-          <div className="flex flex-wrap gap-3">
+        {/* TEMPORARY NOTIFICATION ACTION */}
+
+        {isNotificationTab && (
+          <div
+            className="flex flex-wrap
+              items-center justify-between
+              gap-4 rounded-2xl border
+              border-[#E2E7E2]
+              bg-white p-5"
+          >
+            <p
+              className="text-sm
+                text-[#737D76]"
+            >
+              Notification changes are
+              not saved to the database.
+            </p>
+
             <button
               type="button"
-              onClick={handleReset}
-              disabled={!isDirty}
-              className="inline-flex items-center
-                justify-center gap-2 rounded-lg
-                border border-[#E2E7E2]
-                px-5 py-2.5 text-sm font-medium
-                text-gray-600 hover:bg-gray-50
-                disabled:cursor-not-allowed
+              onClick={
+                handleResetNotifications
+              }
+              className="inline-flex
+                items-center gap-2
+                rounded-xl border
+                border-[#DCDDD7]
+                px-4 py-2.5 text-sm
+                font-medium text-[#737D76]
+                hover:bg-gray-50"
+            >
+              <RotateCcw size={16} />
+
+              Reset Preview
+            </button>
+          </div>
+        )}
+      </form>
+
+      {/* RESTORE DEFAULT SETTINGS */}
+
+      {!isNotificationTab && (
+        <section
+          className="rounded-2xl border
+            border-[#E2E7E2] bg-white p-5"
+        >
+          <div
+            className="flex flex-wrap
+              items-center justify-between
+              gap-4"
+          >
+            <div>
+              <h3
+                className="font-semibold
+                  text-[#1D392F]"
+              >
+                Restore Default Settings
+              </h3>
+
+              <p
+                className="mt-1 text-sm
+                  text-[#737D76]"
+              >
+                Restore the original store
+                configuration. Changes will
+                only be applied after saving.
+              </p>
+            </div>
+
+            <button
+              type="button"
+              disabled={isSaving}
+              onClick={
+                handleRestoreDefaults
+              }
+              className="inline-flex
+                items-center gap-2
+                rounded-xl border
+                border-amber-200
+                bg-amber-50 px-4 py-2.5
+                text-sm font-medium
+                text-amber-700
+                hover:bg-amber-100
                 disabled:opacity-50"
             >
               <RotateCcw size={16} />
-              Reset Changes
-            </button>
 
-            <button
-              type="submit"
-              className="inline-flex items-center
-                justify-center gap-2 rounded-lg
-                bg-[#1F483A] px-5 py-2.5
-                text-sm font-medium text-white
-                transition-colors hover:bg-[#16382D]"
-            >
-              <Save size={16} />
-              Preview Settings
+              Restore Defaults
             </button>
           </div>
-        </div>
-      </form>
-
-      {/* Restore defaults */}
-
-      <section
-        className="flex flex-col gap-4
-          rounded-xl border border-[#E2E7E2]
-          bg-white p-5 sm:flex-row
-          sm:items-center sm:justify-between"
-      >
-        <div>
-          <h3
-            className="text-sm font-semibold
-              text-[#1D392F]"
-          >
-            Restore Default Settings
-          </h3>
-
-          <p className="mt-1 text-xs text-gray-500">
-            Reset the configuration preview to its
-            original default values.
-          </p>
-        </div>
-
-        <button
-          type="button"
-          onClick={handleRestoreDefaults}
-          className="inline-flex items-center
-            justify-center gap-2 rounded-lg
-            border border-[#E2E7E2]
-            px-4 py-2.5 text-sm font-medium
-            text-gray-600 hover:bg-gray-50"
-        >
-          <RotateCcw size={16} />
-          Restore Defaults
-        </button>
-      </section>
+        </section>
+      )}
     </div>
   );
 }
