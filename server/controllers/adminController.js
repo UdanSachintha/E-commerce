@@ -89,7 +89,7 @@ export const updateAdminProfile = async (
         },
       },
       {
-        new: true,
+        returnDocument: "after",
         runValidators: true,
       }
     ).select(
