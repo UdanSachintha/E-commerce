@@ -3,6 +3,7 @@ import {
   createContext,
   useEffect,
   useState,
+   useCallback,
 } from "react";
 
 import {
@@ -83,10 +84,10 @@ const updateUser = (updatedUser) => {
 
 // CLEAR LOCAL AUTHENTICATION STATE
 
-const clearSession = () => {
+const clearSession = useCallback(() => {
   setUser(null);
   setSessionError(null);
-};
+}, []);
 
   // Logout
   const logout = async (onSuccess) => {
