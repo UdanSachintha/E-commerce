@@ -59,6 +59,35 @@ export function AuthProvider({ children }) {
     return data;
   };
 
+  // UPDATE AUTHENTICATED USER INFORMATION
+
+const updateUser = (updatedUser) => {
+  setUser((previousUser) => {
+    if (!previousUser) {
+      return previousUser;
+    }
+
+    if (
+      String(previousUser.id) !==
+      String(updatedUser.id)
+    ) {
+      return previousUser;
+    }
+
+    return {
+      ...previousUser,
+      ...updatedUser,
+    };
+  });
+};
+
+// CLEAR LOCAL AUTHENTICATION STATE
+
+const clearSession = () => {
+  setUser(null);
+  setSessionError(null);
+};
+
   // Logout
   const logout = async (onSuccess) => {
     const data = await logoutUser();
@@ -77,6 +106,8 @@ export function AuthProvider({ children }) {
     checkAuth,
     login,
     logout,
+    updateUser,
+    clearSession,
     isAuthenticated: Boolean(user),
     isAdmin: user?.role === "admin",
   };
