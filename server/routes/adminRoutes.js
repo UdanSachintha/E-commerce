@@ -32,6 +32,30 @@ import {
   validateAdminCategoryQuery,
 } from "../middleware/categoryValidation.js";
 
+
+import {
+  getProductStats,
+  getAdminProducts,
+  getAdminProduct,
+  createProduct,
+  updateProduct,
+  updateProductStatus,
+  updateFeaturedStatus,
+  updateProductStock,
+  deleteProduct,
+} from "../controllers/productController.js";
+
+import {
+  validateProductId,
+  validateProductQuery,
+  validateCreateProduct,
+  validateUpdateProduct,
+  validateProductStatus,
+  validateFeaturedStatus,
+  validateStockUpdate,
+} from "../middleware/productValidation.js";
+
+
 import {
   notificationEventTypes,
 } from "../models/NotificationPreferences.js";
@@ -901,6 +925,69 @@ router.delete(
   "/categories/:id",
   validateCategoryId,
   deleteCategory
+);
+
+
+
+// ==========================================
+// PRODUCT MANAGEMENT ROUTES
+// ==========================================
+
+router.get(
+  "/products/stats",
+  getProductStats
+);
+
+router.get(
+  "/products",
+  validateProductQuery,
+  getAdminProducts
+);
+
+router.get(
+  "/products/:id",
+  validateProductId,
+  getAdminProduct
+);
+
+router.post(
+  "/products",
+  validateCreateProduct,
+  createProduct
+);
+
+router.patch(
+  "/products/:id",
+  validateProductId,
+  validateUpdateProduct,
+  updateProduct
+);
+
+router.patch(
+  "/products/:id/status",
+  validateProductId,
+  validateProductStatus,
+  updateProductStatus
+);
+
+router.patch(
+  "/products/:id/featured",
+  validateProductId,
+  validateFeaturedStatus,
+  updateFeaturedStatus
+);
+
+router.patch(
+  "/products/:id/stock",
+  validateProductId,
+  validateStockUpdate,
+  updateProductStock
+);
+
+router.delete(
+  "/products/:id",
+  validateProductId,
+  deleteProduct
 );
 
 export default router;
