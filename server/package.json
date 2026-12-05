@@ -1,6 +1,7 @@
 {
   "dependencies": {
     "bcryptjs": "^3.0.3",
+    "cloudinary": "^2.11.0",
     "cookie-parser": "^1.4.7",
     "cors": "^2.8.6",
     "dotenv": "^18.0.10",
@@ -9,15 +10,18 @@
     "express-validator": "^7.3.2",
     "helmet": "^8.3.0",
     "jsonwebtoken": "^9.0.3",
-    "mongoose": "^9.13.1"
+    "mongoose": "^9.13.1",
+    "multer": "^2.5.0",
+    "sharp": "^0.35.6"
   },
   "name": "server",
   "version": "1.0.0",
   "type": "module",
   "main": "server.js",
   "scripts": {
-    "test": "echo \"Error: no test specified\" && exit 1",
-    "start": "node server.js"
+    "start": "node server.js",
+    "test:cloudinary": "node scripts/testCloudinary.js",
+    "test:cloudinary:upload": "node scripts/testCloudinaryUpload.js"
   },
   "keywords": [],
   "author": "",
