@@ -1,4 +1,6 @@
 import User from "../models/user.js";
+import { getCookieOptions } from
+  "../utils/generateToken.js";
 
 // ==========================================
 // FORMAT ADMINISTRATOR PROFILE
@@ -218,16 +220,7 @@ export const changeAdminPassword = async (
 
     // 9. Clear authentication cookie
 
-    res.clearCookie("jwt", {
-      httpOnly: true,
-
-      secure:
-        process.env.NODE_ENV === "production",
-
-      sameSite: "lax",
-
-      path: "/",
-    });
+    res.clearCookie("jwt", getCookieOptions());
 
     // 10. Return success response
 

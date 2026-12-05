@@ -1,6 +1,16 @@
 import jwt from "jsonwebtoken";
 
-const generateToken = (
+export const getCookieOptions = () => {
+  return {
+    httpOnly: true,
+    secure: process.env.NODE_ENV === "production",
+    sameSite: "lax",
+    path: "/",
+  };
+};
+
+
+export const generateToken = (
   res,
   userId,
   rememberMe = false,
@@ -39,4 +49,4 @@ const generateToken = (
   return token;
 };
 
-export default generateToken;
+// export default generateToken;
