@@ -1,4 +1,4 @@
-import { useRef, useState } from "react";
+import { useRef, useState, useEffect, } from "react";
 import { Link } from "react-router-dom";
 import {
   UserRound,
@@ -18,11 +18,47 @@ import {
   Circle,
   KeyRound,
   ArrowRight,
+  LoaderCircle,
+  AlertCircle,
+  RefreshCw,
 } from "lucide-react";
 
 import toast from "react-hot-toast";
 import useAuth from "../../hooks/useAuth";
 
+import {useNavigate } from "react-router-dom";
+
+import {
+  getAdminProfile,
+  updateAdminProfile,
+  changeAdminPassword,
+} from "../../services/adminApi";
+
+
+// ==========================================
+// API FIELD ERROR FORMATTER
+// ==========================================
+
+function getApiFieldErrors(error) {
+  const validationErrors =
+    error.response?.data?.errors;
+
+  if (!Array.isArray(validationErrors)) {
+    return {};
+  }
+
+  const fieldErrors = {};
+
+  for (const item of validationErrors) {
+    const field = item.field || item.path;
+
+    if (field && !fieldErrors[field]) {
+      fieldErrors[field] = item.message;
+    }
+  }
+
+  return fieldErrors;
+}
 // ==========================================
 // ADMIN AVATAR
 // ==========================================
@@ -212,124 +248,173 @@ function AccountSummary({ user }) {
 // PERSONAL INFORMATION
 // ==========================================
 
-function PersonalInformation({ user, onPreview }) {
-  const [editing, setEditing] = useState(false);
+// ==========================================
+// PERSONAL INFORMATION
+// ==========================================
 
-  const [formData, setFormData] = useState({
-    fullName: user.fullName || "",
-    email: user.email || "",
-  });
+function PersonalInformation({
+  user,
+  onSave,
+}) {
+  const [isEditing, setIsEditing] =
+    useState(false);
 
-  const [errors, setErrors] = useState({});
+  const [isSaving, setIsSaving] =
+    useState(false);
 
-  const inputClass = `
-    w-full rounded-lg border px-4 py-3 text-sm
-    outline-none transition-colors
-    focus:border-[#1F483A]
-    focus:ring-2 focus:ring-[#1F483A]/10
-    disabled:cursor-default
-    disabled:bg-[#F8F9F7]
-    disabled:text-gray-600
-  `;
+  const [fullName, setFullName] =
+    useState(user.fullName || "");
 
-  function handleChange(event) {
-    const { name, value } = event.target;
+  const [errors, setErrors] =
+    useState({});
 
-    setFormData((previous) => ({
-      ...previous,
-      [name]: value,
-    }));
+  const [formError, setFormError] =
+    useState("");
+
+  const submittingRef = useRef(false);
+
+  const hasChanges =
+    fullName.trim() !== user.fullName;
+
+  // START EDITING
+
+  const handleEdit = () => {
+    setFullName(user.fullName || "");
+    setErrors({});
+    setFormError("");
+    setIsEditing(true);
+  };
+
+  // CANCEL EDITING
+
+  const handleCancel = () => {
+    if (submittingRef.current) return;
+
+    setFullName(user.fullName || "");
+    setErrors({});
+    setFormError("");
+    setIsEditing(false);
+  };
+
+  // HANDLE INPUT
+
+  const handleChange = (event) => {
+    setFullName(event.target.value);
 
     setErrors((previous) => ({
       ...previous,
-      [name]: "",
+      fullName: "",
     }));
-  }
 
-  function handleEdit() {
-    setFormData({
-      fullName: user.fullName || "",
-      email: user.email || "",
-    });
+    setFormError("");
+  };
 
-    setErrors({});
-    setEditing(true);
-  }
+  // VALIDATE FORM
 
-  function handleCancel() {
-    setFormData({
-      fullName: user.fullName || "",
-      email: user.email || "",
-    });
+  const validateForm = () => {
+    const nextErrors = {};
 
-    setErrors({});
-    setEditing(false);
-  }
-
-  function validateForm() {
-    const newErrors = {};
-
-    const fullName = formData.fullName.trim();
-    const email = formData.email.trim();
-
-    if (!fullName) {
-      newErrors.fullName = "Full name is required.";
-    } else if (fullName.length < 2) {
-      newErrors.fullName =
+    if (!fullName.trim()) {
+      nextErrors.fullName =
+        "Full name is required.";
+    } else if (
+      fullName.trim().length < 2
+    ) {
+      nextErrors.fullName =
         "Full name must contain at least 2 characters.";
-    } else if (fullName.length > 100) {
-      newErrors.fullName =
+    } else if (
+      fullName.trim().length > 100
+    ) {
+      nextErrors.fullName =
         "Full name cannot exceed 100 characters.";
     }
 
-    if (!email) {
-      newErrors.email = "Email address is required.";
-    } else if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
-      newErrors.email = "Enter a valid email address.";
-    }
+    setErrors(nextErrors);
 
-    setErrors(newErrors);
+    return Object.keys(nextErrors).length === 0;
+  };
 
-    return Object.keys(newErrors).length === 0;
-  }
+  // SAVE PROFILE
 
-  function handleSubmit(event) {
+  const handleSubmit = async (event) => {
     event.preventDefault();
+
+    if (
+      submittingRef.current ||
+      !isEditing
+    ) {
+      return;
+    }
 
     if (!validateForm()) {
       return;
     }
 
-    const updatedProfile = {
-      fullName: formData.fullName.trim(),
-      email: formData.email.trim().toLowerCase(),
-    };
+    if (!hasChanges) {
+      setIsEditing(false);
+      return;
+    }
 
-    onPreview(updatedProfile);
-    setFormData(updatedProfile);
-    setEditing(false);
+    submittingRef.current = true;
 
-    toast.success(
-      "Profile preview updated. Changes are not saved to the database."
-    );
-  }
+    setIsSaving(true);
+    setFormError("");
+
+    try {
+      const response =
+        await updateAdminProfile({
+          fullName: fullName.trim(),
+        });
+
+      onSave(response.user);
+
+      setFullName(
+        response.user.fullName
+      );
+
+      setIsEditing(false);
+
+      toast.success(
+        response.message ||
+          "Profile updated successfully."
+      );
+    } catch (error) {
+      const fieldErrors =
+        getApiFieldErrors(error);
+
+      setErrors(fieldErrors);
+
+      const message =
+        error.response?.data?.message ||
+        "Unable to update your profile.";
+
+      setFormError(message);
+
+      toast.error(message);
+    } finally {
+      submittingRef.current = false;
+      setIsSaving(false);
+    }
+  };
 
   return (
     <section
-      className="rounded-2xl border border-[#E2E7E2]
-        bg-white"
+      className="rounded-2xl border
+        border-[#E2E7E2] bg-white
+        p-5 sm:p-6"
     >
-      {/* Section header */}
+      {/* SECTION HEADER */}
 
       <div
-        className="flex flex-wrap items-center
-          justify-between gap-4 border-b
-          border-[#E2E7E2] p-5 sm:p-6"
+        className="mb-6 flex flex-wrap
+          items-start justify-between
+          gap-4"
       >
-        <div className="flex items-center gap-3">
+        <div className="flex gap-3">
           <div
-            className="flex h-11 w-11 shrink-0
-              items-center justify-center rounded-xl
+            className="flex h-11 w-11
+              shrink-0 items-center
+              justify-center rounded-xl
               bg-[#E8EEE5] text-[#1F483A]"
           >
             <UserRound size={21} />
@@ -337,166 +422,182 @@ function PersonalInformation({ user, onPreview }) {
 
           <div>
             <h2
-              className="font-semibold text-[#1D392F]
-                sm:text-lg"
+              className="text-lg font-semibold
+                text-[#1D392F]"
             >
               Personal Information
             </h2>
 
-            <p className="mt-1 text-sm text-gray-500">
-              Manage your administrator details.
+            <p
+              className="mt-1 text-sm
+                text-[#737D76]"
+            >
+              Manage your administrator
+              account information.
             </p>
           </div>
         </div>
 
-        {!editing && (
+        {!isEditing && (
           <button
             type="button"
             onClick={handleEdit}
-            className="inline-flex items-center gap-2
-              rounded-lg border border-[#DCE3DC]
-              px-4 py-2.5 text-sm font-medium
-              text-[#1F483A] transition-colors
+            className="inline-flex items-center
+              gap-2 rounded-lg border
+              border-[#DCDDD7] px-4 py-2
+              text-sm font-medium
+              text-[#1F483A] transition
               hover:bg-[#E8EEE5]"
           >
-            <Pencil size={15} />
+            <Pencil size={16} />
             Edit Profile
           </button>
         )}
       </div>
 
-      {/* Profile form */}
+      {/* ERROR MESSAGE */}
+
+      {formError && (
+        <div
+          role="alert"
+          className="mb-5 flex items-start
+            gap-3 rounded-xl border
+            border-red-200 bg-red-50
+            p-4 text-sm text-red-700"
+        >
+          <AlertCircle
+            size={18}
+            className="shrink-0"
+          />
+
+          {formError}
+        </div>
+      )}
+
+      {/* PROFILE FORM */}
 
       <form
         onSubmit={handleSubmit}
         noValidate
-        className="p-5 sm:p-6"
       >
-        <div className="grid gap-6 md:grid-cols-2">
-          {/* Full name */}
+        <fieldset
+          disabled={isSaving}
+          className="grid gap-5
+            sm:grid-cols-2"
+        >
+          {/* FULL NAME */}
 
           <div>
             <label
               htmlFor="admin-full-name"
               className="mb-2 block text-sm
-                font-medium text-gray-700"
+                font-medium text-[#1D392F]"
             >
               Full Name
             </label>
 
             <input
               id="admin-full-name"
-              name="fullName"
               type="text"
-              autoComplete="name"
-              value={formData.fullName}
+              value={fullName}
               onChange={handleChange}
-              disabled={!editing}
+              readOnly={!isEditing}
               maxLength={100}
-              aria-invalid={Boolean(errors.fullName)}
+              autoComplete="name"
+              aria-invalid={
+                Boolean(errors.fullName)
+              }
               aria-describedby={
                 errors.fullName
-                  ? "admin-name-error"
+                  ? "admin-full-name-error"
                   : undefined
               }
-              className={`${inputClass} ${
-                errors.fullName
-                  ? "border-red-400"
-                  : "border-[#E2E7E2]"
-              }`}
+              className={`w-full rounded-xl
+                border px-4 py-3 text-sm
+                outline-none transition
+                ${
+                  errors.fullName
+                    ? "border-red-400"
+                    : "border-[#DCDDD7]"
+                }
+                ${
+                  isEditing
+                    ? "bg-white focus:border-[#1F483A] focus:ring-2 focus:ring-[#1F483A]/10"
+                    : "bg-[#F8F9F7] text-[#737D76]"
+                }`}
             />
 
             {errors.fullName && (
               <p
-                id="admin-name-error"
-                className="mt-1.5 text-xs text-red-600"
+                id="admin-full-name-error"
+                className="mt-1.5 text-xs
+                  text-red-600"
               >
                 {errors.fullName}
               </p>
             )}
           </div>
 
-          {/* Email address */}
+          {/* EMAIL ADDRESS */}
 
           <div>
             <label
               htmlFor="admin-email"
               className="mb-2 block text-sm
-                font-medium text-gray-700"
+                font-medium text-[#1D392F]"
             >
               Email Address
             </label>
 
             <input
               id="admin-email"
-              name="email"
               type="email"
-              autoComplete="email"
-              value={formData.email}
-              onChange={handleChange}
-              disabled={!editing}
-              aria-invalid={Boolean(errors.email)}
-              aria-describedby={
-                errors.email
-                  ? "admin-email-error"
-                  : undefined
-              }
-              className={`${inputClass} ${
-                errors.email
-                  ? "border-red-400"
-                  : "border-[#E2E7E2]"
-              }`}
+              value={user.email || ""}
+              readOnly
+              className="w-full rounded-xl
+                border border-[#DCDDD7]
+                bg-[#F8F9F7] px-4 py-3
+                text-sm text-[#737D76]"
             />
 
-            {errors.email && (
-              <p
-                id="admin-email-error"
-                className="mt-1.5 text-xs text-red-600"
-              >
-                {errors.email}
-              </p>
-            )}
+            <p
+              className="mt-1.5 text-xs
+                text-[#737D76]"
+            >
+              Email address cannot be
+              changed here.
+            </p>
           </div>
 
-          {/* Administrator role */}
+          {/* ACCOUNT ROLE */}
 
           <div>
             <label
               htmlFor="admin-role"
               className="mb-2 block text-sm
-                font-medium text-gray-700"
+                font-medium text-[#1D392F]"
             >
               Account Role
             </label>
 
-            <div className="relative">
-              <input
-                id="admin-role"
-                value="Administrator"
-                disabled
-                className={`${inputClass}
-                  border-[#E2E7E2] pr-10`}
-              />
-
-              <LockKeyhole
-                size={16}
-                className="absolute right-4 top-3.5
-                  text-gray-400"
-              />
-            </div>
-
-            <p className="mt-2 text-xs text-gray-400">
-              Your assigned role cannot be edited here.
-            </p>
+            <input
+              id="admin-role"
+              value="Administrator"
+              readOnly
+              className="w-full rounded-xl
+                border border-[#DCDDD7]
+                bg-[#F8F9F7] px-4 py-3
+                text-sm text-[#737D76]"
+            />
           </div>
 
-          {/* Authentication method */}
+          {/* AUTHENTICATION METHOD */}
 
           <div>
             <label
               htmlFor="admin-auth-provider"
               className="mb-2 block text-sm
-                font-medium text-gray-700"
+                font-medium text-[#1D392F]"
             >
               Authentication Method
             </label>
@@ -505,72 +606,78 @@ function PersonalInformation({ user, onPreview }) {
               id="admin-auth-provider"
               value={
                 user.authProvider === "google"
-                  ? "Google Authentication"
+                  ? "Google Account"
                   : user.authProvider === "local"
-                    ? "Email and Password"
+                    ? "Password Account"
                     : "Not specified"
               }
-              disabled
-              className={`${inputClass}
-                border-[#E2E7E2]`}
+              readOnly
+              className="w-full rounded-xl
+                border border-[#DCDDD7]
+                bg-[#F8F9F7] px-4 py-3
+                text-sm text-[#737D76]"
             />
           </div>
-        </div>
+        </fieldset>
 
-        {editing && (
-          <>
-            <div
-              className="mt-6 flex items-start gap-3
-                rounded-lg border border-blue-100
-                bg-blue-50 p-4 text-sm text-blue-700"
+        {/* FORM ACTIONS */}
+
+        {isEditing && (
+          <div
+            className="mt-6 flex flex-wrap
+              items-center justify-end gap-3
+              border-t border-[#E2E7E2]
+              pt-5"
+          >
+            <button
+              type="button"
+              onClick={handleCancel}
+              disabled={isSaving}
+              className="inline-flex items-center
+                gap-2 rounded-xl border
+                border-[#DCDDD7] px-5 py-2.5
+                text-sm font-medium
+                text-[#737D76]
+                hover:bg-gray-50
+                disabled:opacity-50"
             >
-              <Info size={18} className="mt-0.5 shrink-0" />
+              <X size={16} />
+              Cancel
+            </button>
 
-              <p>
-                Profile editing is currently in preview
-                mode. Changes will not be saved
-                permanently until backend integration
-                is completed.
-              </p>
-            </div>
-
-            <div
-              className="mt-6 flex flex-wrap
-                justify-end gap-3 border-t
-                border-[#E2E7E2] pt-5"
+            <button
+              type="submit"
+              disabled={
+                isSaving || !hasChanges
+              }
+              className="inline-flex items-center
+                justify-center gap-2
+                rounded-xl bg-[#1F483A]
+                px-5 py-2.5 text-sm
+                font-medium text-white
+                transition hover:bg-[#17392E]
+                disabled:cursor-not-allowed
+                disabled:opacity-50"
             >
-              <button
-                type="button"
-                onClick={handleCancel}
-                className="inline-flex items-center
-                  justify-center gap-2 rounded-lg
-                  border border-[#E2E7E2] px-5 py-2.5
-                  text-sm font-medium text-gray-600
-                  hover:bg-gray-50"
-              >
-                <X size={16} />
-                Cancel
-              </button>
+              {isSaving ? (
+                <LoaderCircle
+                  size={17}
+                  className="animate-spin"
+                />
+              ) : (
+                <Save size={17} />
+              )}
 
-              <button
-                type="submit"
-                className="inline-flex items-center
-                  justify-center gap-2 rounded-lg
-                  bg-[#1F483A] px-5 py-2.5 text-sm
-                  font-medium text-white
-                  transition-colors hover:bg-[#16382D]"
-              >
-                <Save size={16} />
-                Preview Changes
-              </button>
-            </div>
-          </>
+              {isSaving
+                ? "Saving..."
+                : "Save Changes"}
+            </button>
+          </div>
         )}
       </form>
     </section>
   );
 }
-
 // ==========================================
 // PASSWORD INPUT
 // ==========================================
@@ -811,7 +918,14 @@ function PasswordStrength({ password }) {
 // CHANGE PASSWORD SECTION
 // ==========================================
 
-function ChangePassword({ user }) {
+// ==========================================
+// CHANGE ADMINISTRATOR PASSWORD
+// ==========================================
+
+function ChangePassword({
+  user,
+  onPasswordChanged,
+}) {
   const initialForm = {
     currentPassword: "",
     newPassword: "",
@@ -821,13 +935,26 @@ function ChangePassword({ user }) {
   const [formData, setFormData] =
     useState(initialForm);
 
-  const [errors, setErrors] = useState({});
-  const [formVersion, setFormVersion] = useState(0);
+  const [errors, setErrors] =
+    useState({});
+
+  const [formError, setFormError] =
+    useState("");
+
+  const [isSaving, setIsSaving] =
+    useState(false);
+
+  const [formVersion, setFormVersion] =
+    useState(0);
+
+  const submittingRef = useRef(false);
 
   const isLocalAccount =
     user.authProvider === "local";
 
-  function handleChange(event) {
+  // HANDLE INPUT CHANGE
+
+  const handleChange = (event) => {
     const { name, value } = event.target;
 
     setFormData((previous) => ({
@@ -835,19 +962,33 @@ function ChangePassword({ user }) {
       [name]: value,
     }));
 
-    setErrors({});
-  }
+    setErrors((previous) => ({
+      ...previous,
+      [name]: "",
+      ...(name === "newPassword"
+        ? { confirmPassword: "" }
+        : {}),
+    }));
 
-  function resetForm() {
+    setFormError("");
+  };
+
+  // RESET FORM
+
+  const resetForm = () => {
     setFormData(initialForm);
     setErrors({});
+    setFormError("");
 
-    // Remount password fields to hide passwords.
-    setFormVersion((previous) => previous + 1);
-  }
+    setFormVersion(
+      (previous) => previous + 1
+    );
+  };
 
-  function validateForm() {
-    const newErrors = {};
+  // VALIDATE PASSWORD FORM
+
+  const validateForm = () => {
+    const nextErrors = {};
 
     const {
       currentPassword,
@@ -855,54 +996,68 @@ function ChangePassword({ user }) {
       confirmPassword,
     } = formData;
 
-    // Validate current password.
+    const encoder = new TextEncoder();
 
     if (!currentPassword) {
-      newErrors.currentPassword =
+      nextErrors.currentPassword =
         "Current password is required.";
+    } else if (
+      encoder.encode(currentPassword)
+        .length > 72
+    ) {
+      nextErrors.currentPassword =
+        "Password cannot exceed 72 bytes.";
     }
-
-    // Validate new password.
 
     if (!newPassword) {
-      newErrors.newPassword =
+      nextErrors.newPassword =
         "New password is required.";
     } else if (
-      !getPasswordRequirements(newPassword).every(
-        (requirement) => requirement.valid
-      )
+      newPassword.length < 8 ||
+      !/[A-Z]/.test(newPassword) ||
+      !/[a-z]/.test(newPassword) ||
+      !/[0-9]/.test(newPassword) ||
+      !/[^A-Za-z0-9\s]/.test(newPassword)
     ) {
-      newErrors.newPassword =
-        "Please satisfy all password requirements.";
+      nextErrors.newPassword =
+        "New password must meet all password requirements.";
     } else if (
-      new TextEncoder().encode(newPassword).length > 72
+      encoder.encode(newPassword)
+        .length > 72
     ) {
-      newErrors.newPassword =
+      nextErrors.newPassword =
         "Password cannot exceed 72 bytes.";
-    } else if (newPassword === currentPassword) {
-      newErrors.newPassword =
-        "New password must differ from your current password.";
+    } else if (
+      newPassword === currentPassword
+    ) {
+      nextErrors.newPassword =
+        "New password must be different from your current password.";
     }
 
-    // Validate password confirmation.
-
     if (!confirmPassword) {
-      newErrors.confirmPassword =
+      nextErrors.confirmPassword =
         "Please confirm your new password.";
-    } else if (newPassword !== confirmPassword) {
-      newErrors.confirmPassword =
+    } else if (
+      confirmPassword !== newPassword
+    ) {
+      nextErrors.confirmPassword =
         "Passwords do not match.";
     }
 
-    setErrors(newErrors);
+    setErrors(nextErrors);
 
-    return Object.keys(newErrors).length === 0;
-  }
+    return Object.keys(nextErrors).length === 0;
+  };
 
-  function handleSubmit(event) {
+  // SUBMIT PASSWORD CHANGE
+
+  const handleSubmit = async (event) => {
     event.preventDefault();
 
-    if (!isLocalAccount) {
+    if (
+      !isLocalAccount ||
+      submittingRef.current
+    ) {
       return;
     }
 
@@ -910,70 +1065,109 @@ function ChangePassword({ user }) {
       return;
     }
 
-    toast(
-      "Password validation passed. No password was changed.",
-      {
-        icon: "🔒",
-        duration: 4500,
-      }
-    );
+    submittingRef.current = true;
 
-    resetForm();
-  }
+    setIsSaving(true);
+    setFormError("");
+
+    try {
+      const response =
+        await changeAdminPassword({
+          currentPassword:
+            formData.currentPassword,
+
+          newPassword:
+            formData.newPassword,
+
+          confirmPassword:
+            formData.confirmPassword,
+        });
+
+      resetForm();
+
+      toast.success(
+        response.message ||
+          "Password changed successfully."
+      );
+
+      // BACKEND INVALIDATES THE SESSION
+
+      onPasswordChanged();
+    } catch (error) {
+      const fieldErrors =
+        getApiFieldErrors(error);
+
+      setErrors(fieldErrors);
+
+      const message =
+        error.response?.data?.message ||
+        "Unable to change your password.";
+
+      setFormError(message);
+
+      toast.error(message);
+    } finally {
+      submittingRef.current = false;
+      setIsSaving(false);
+    }
+  };
 
   return (
     <section
       id="admin-security"
       tabIndex={-1}
-      className="scroll-mt-24 rounded-2xl
-        border border-[#E2E7E2] bg-white"
+      className="rounded-2xl border
+        border-[#E2E7E2] bg-white
+        p-5 outline-none sm:p-6"
     >
-      {/* Section header */}
+      {/* SECTION HEADER */}
 
-      <div
-        className="flex items-center gap-3
-          border-b border-[#E2E7E2] p-5 sm:p-6"
-      >
+      <div className="mb-6 flex gap-3">
         <div
-          className="flex h-11 w-11 shrink-0
-            items-center justify-center rounded-xl
+          className="flex h-11 w-11
+            shrink-0 items-center
+            justify-center rounded-xl
             bg-[#E8EEE5] text-[#1F483A]"
         >
-          <KeyRound size={22} />
+          <LockKeyhole size={21} />
         </div>
 
         <div>
           <h2
-            className="font-semibold text-[#1D392F]
-              sm:text-lg"
+            className="text-lg font-semibold
+              text-[#1D392F]"
           >
             Change Password
           </h2>
 
-          <p className="mt-1 text-sm text-gray-500">
-            Manage your administrator account password.
+          <p
+            className="mt-1 text-sm
+              text-[#737D76]"
+          >
+            Update your password to keep
+            your administrator account secure.
           </p>
         </div>
       </div>
 
-      {/* Authentication provider check */}
+      {/* NON-LOCAL ACCOUNT */}
 
       {!isLocalAccount ? (
-        <div className="p-5 sm:p-6">
-          <div
-            className="flex items-start gap-3
-              rounded-xl border border-[#E2E7E2]
-              bg-[#F8F9F7] p-4"
-          >
+        <div
+          className="rounded-xl border
+            border-[#E2E7E2] bg-[#F8F9F7]
+            p-5"
+        >
+          <div className="flex gap-3">
             <Info
               size={20}
-              className="mt-0.5 shrink-0
+              className="shrink-0
                 text-[#1F483A]"
             />
 
             <div>
               <h3
-                className="text-sm font-semibold
+                className="font-medium
                   text-[#1D392F]"
               >
                 Password management unavailable
@@ -981,7 +1175,7 @@ function ChangePassword({ user }) {
 
               <p
                 className="mt-2 text-sm
-                  leading-relaxed text-gray-500"
+                  text-[#737D76]"
               >
                 {user.authProvider === "google"
                   ? "Your account uses Google authentication. Manage your password through your Google account."
@@ -993,12 +1187,12 @@ function ChangePassword({ user }) {
                   href="https://myaccount.google.com/security"
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="mt-4 inline-flex items-center
-                    gap-2 text-sm font-medium
-                    text-[#1F483A] hover:underline"
+                  className="mt-3 inline-block
+                    text-sm font-medium
+                    text-[#1F483A]
+                    hover:underline"
                 >
                   Manage Google Account
-                  <ArrowRight size={15} />
                 </a>
               )}
             </div>
@@ -1006,119 +1200,127 @@ function ChangePassword({ user }) {
         </div>
       ) : (
         <form
-          key={formVersion}
           onSubmit={handleSubmit}
           noValidate
-          className="p-5 sm:p-6"
         >
-          <div className="grid gap-8 xl:grid-cols-2">
-            {/* Password fields */}
+          {/* API ERROR */}
 
-            <div className="space-y-5">
-              <PasswordInput
-                id="admin-current-password"
-                label="Current Password"
-                name="currentPassword"
-                value={formData.currentPassword}
-                onChange={handleChange}
-                placeholder="Enter current password"
-                error={errors.currentPassword}
-                autoComplete="current-password"
+          {formError && (
+            <div
+              role="alert"
+              className="mb-5 flex
+                items-start gap-3 rounded-xl
+                border border-red-200
+                bg-red-50 p-4 text-sm
+                text-red-700"
+            >
+              <AlertCircle
+                size={18}
+                className="shrink-0"
               />
 
-              <PasswordInput
-                id="admin-new-password"
-                label="New Password"
-                name="newPassword"
-                value={formData.newPassword}
-                onChange={handleChange}
-                placeholder="Enter new password"
-                error={errors.newPassword}
-              />
-
-              <PasswordInput
-                id="admin-confirm-password"
-                label="Confirm New Password"
-                name="confirmPassword"
-                value={formData.confirmPassword}
-                onChange={handleChange}
-                placeholder="Confirm new password"
-                error={errors.confirmPassword}
-              />
-
-              {formData.confirmPassword &&
-                formData.newPassword &&
-                formData.newPassword ===
-                  formData.confirmPassword && (
-                  <div
-                    className="flex items-center gap-2
-                      text-xs text-emerald-600"
-                  >
-                    <CheckCircle2 size={15} />
-                    Passwords match
-                  </div>
-                )}
+              {formError}
             </div>
+          )}
 
-            {/* Password strength */}
-
-            <div>
-              <PasswordStrength
-                password={formData.newPassword}
-              />
-
-              <div
-                className="mt-5 flex items-start gap-3
-                  rounded-xl bg-[#E8EEE5] p-4"
-              >
-                <ShieldCheck
-                  size={21}
-                  className="shrink-0 text-[#1F483A]"
-                />
-
-                <div>
-                  <h3
-                    className="text-sm font-semibold
-                      text-[#1D392F]"
-                  >
-                    Protect your administrator account
-                  </h3>
-
-                  <p
-                    className="mt-1.5 text-xs
-                      leading-relaxed text-gray-600"
-                  >
-                    Use a long, unique password.
-                    Avoid personal information and
-                    passwords used on other websites.
-                  </p>
-                </div>
-              </div>
-            </div>
-          </div>
-
-          {/* Development notice */}
-
-          <div
-            className="mt-6 flex items-start gap-3
-              rounded-lg border border-amber-200
-              bg-amber-50 p-4 text-sm text-amber-800"
+          <fieldset
+            disabled={isSaving}
+            className="space-y-5"
           >
-            <Info
-              size={18}
-              className="mt-0.5 shrink-0"
+            {/* CURRENT PASSWORD */}
+
+            <PasswordInput
+              key={`current-${formVersion}`}
+              id="admin-current-password"
+              label="Current Password"
+              name="currentPassword"
+              value={
+                formData.currentPassword
+              }
+              onChange={handleChange}
+              placeholder="Enter current password"
+              error={
+                errors.currentPassword
+              }
+              autoComplete="current-password"
             />
 
-            <p>
-              This feature is currently in UI preview
-              mode. Use sample passwords only.
-              Your current password will not be
-              verified or changed until backend
-              integration is completed.
-            </p>
+            {/* NEW PASSWORD */}
+
+            <PasswordInput
+              key={`new-${formVersion}`}
+              id="admin-new-password"
+              label="New Password"
+              name="newPassword"
+              value={formData.newPassword}
+              onChange={handleChange}
+              placeholder="Enter new password"
+              error={errors.newPassword}
+              autoComplete="new-password"
+            />
+
+            {/* PASSWORD STRENGTH */}
+
+            <PasswordStrength
+              password={formData.newPassword}
+            />
+
+            {/* CONFIRM PASSWORD */}
+
+            <PasswordInput
+              key={`confirm-${formVersion}`}
+              id="admin-confirm-password"
+              label="Confirm New Password"
+              name="confirmPassword"
+              value={
+                formData.confirmPassword
+              }
+              onChange={handleChange}
+              placeholder="Confirm new password"
+              error={
+                errors.confirmPassword
+              }
+              autoComplete="new-password"
+            />
+          </fieldset>
+
+          {/* SECURITY NOTICE */}
+
+          <div
+            className="mt-6 flex items-start
+              gap-3 rounded-xl border
+              border-amber-200 bg-amber-50
+              p-4"
+          >
+            <ShieldCheck
+              size={20}
+              className="shrink-0
+                text-amber-700"
+            />
+
+            <div>
+              <h3
+                className="text-sm font-medium
+                  text-amber-800"
+              >
+                Session Security
+              </h3>
+
+              <p
+                className="mt-1 text-sm
+                  leading-relaxed
+                  text-amber-700"
+              >
+                Changing your password will
+                invalidate your existing
+                sessions. You will need to
+                sign in again using your
+                new password.
+              </p>
+            </div>
           </div>
 
-          {/* Form actions */}
+          {/* FORM ACTIONS */}
 
           <div
             className="mt-6 flex flex-wrap
@@ -1128,26 +1330,42 @@ function ChangePassword({ user }) {
             <button
               type="button"
               onClick={resetForm}
-              className="inline-flex items-center
-                justify-center gap-2 rounded-lg
-                border border-[#E2E7E2] px-5 py-2.5
-                text-sm font-medium text-gray-600
-                transition-colors hover:bg-gray-50"
+              disabled={isSaving}
+              className="rounded-xl border
+                border-[#DCDDD7] px-5 py-2.5
+                text-sm font-medium
+                text-[#737D76]
+                hover:bg-gray-50
+                disabled:opacity-50"
             >
-              <X size={16} />
               Cancel
             </button>
 
             <button
               type="submit"
-              className="inline-flex items-center
-                justify-center gap-2 rounded-lg
+              disabled={isSaving}
+              className="inline-flex
+                items-center justify-center
+                gap-2 rounded-xl
                 bg-[#1F483A] px-5 py-2.5
-                text-sm font-medium text-white
-                transition-colors hover:bg-[#16382D]"
+                text-sm font-medium
+                text-white transition
+                hover:bg-[#17392E]
+                disabled:cursor-not-allowed
+                disabled:opacity-50"
             >
-              <ShieldCheck size={17} />
-              Validate Password
+              {isSaving ? (
+                <LoaderCircle
+                  size={17}
+                  className="animate-spin"
+                />
+              ) : (
+                <LockKeyhole size={17} />
+              )}
+
+              {isSaving
+                ? "Changing Password..."
+                : "Change Password"}
             </button>
           </div>
         </form>
@@ -1320,137 +1538,333 @@ function SecurityAccess({ onOpenSecurity }) {
 // ADMIN PROFILE PAGE
 // ==========================================
 
-function ProfileContent({ user }) {
-  const [preview, setPreview] = useState(null);
+// ==========================================
+// ADMINISTRATOR PROFILE CONTENT
+// ==========================================
 
+function ProfileContent({
+  user,
+  onProfileUpdated,
+  onPasswordChanged,
+}) {
   const securityRef = useRef(null);
 
+  // SCROLL TO SECURITY SECTION
 
-  const profile = {
-    ...user,
-    ...preview,
+  const handleOpenSecurity = () => {
+    const prefersReducedMotion =
+      window.matchMedia(
+        "(prefers-reduced-motion: reduce)"
+      ).matches;
+
+    securityRef.current?.scrollIntoView({
+      behavior: prefersReducedMotion
+        ? "auto"
+        : "smooth",
+
+      block: "start",
+    });
+
+    securityRef.current
+      ?.querySelector("#admin-security")
+      ?.focus({
+        preventScroll: true,
+      });
   };
-
-  function handleOpenSecurity() {
-  const section = securityRef.current;
-
-  if (!section) {
-    return;
-  }
-
-  const reduceMotion = window.matchMedia(
-    "(prefers-reduced-motion: reduce)"
-  ).matches;
-
-  section.scrollIntoView({
-    behavior: reduceMotion ? "instant" : "smooth",
-    block: "start",
-  });
-
-  section
-    .querySelector("#admin-security")
-    ?.focus({ preventScroll: true });
-}
 
   return (
     <div className="space-y-6">
-      {/* Page heading */}
+      {/* PAGE HEADING */}
 
       <div>
         <p
-          className="text-xs font-semibold uppercase
-            tracking-[0.18em] text-[#547E6B]"
+          className="mb-2 text-xs
+            font-semibold uppercase
+            tracking-wider text-[#737D76]"
         >
           Account Management
         </p>
 
         <h1
-          className="mt-2 text-3xl font-semibold
-            text-[#1D392F] sm:text-4xl"
+          className="text-2xl font-semibold
+            text-[#1D392F] sm:text-3xl"
         >
-          My Profile
+          Administrator Profile
         </h1>
 
-        <p className="mt-2 text-sm text-gray-500">
-          Manage your administrative identity,
-          personal information and account access.
+        <p
+          className="mt-2 text-sm
+            text-[#737D76]"
+        >
+          Manage your personal information,
+          administrator access and account
+          security.
         </p>
       </div>
 
-      {preview && (
-        <div
-          className="flex flex-wrap items-center gap-3
-            rounded-xl border border-amber-200
-            bg-amber-50 p-4 text-sm text-amber-800"
-        >
-          <Info size={18} className="shrink-0" />
+      {/* PROFILE BANNER */}
 
-          <p className="flex-1">
-            You are viewing unsaved profile changes.
-          </p>
+      <ProfileBanner user={user} />
 
-          <button
-            type="button"
-            onClick={() => setPreview(null)}
-            className="font-medium underline"
-          >
-            Reset Preview
-          </button>
-        </div>
-      )}
-
-      <ProfileBanner user={profile} />
+      {/* ACCOUNT SUMMARY */}
 
       <AccountSummary user={user} />
 
+      {/* PERSONAL INFORMATION */}
+
       <PersonalInformation
         key={JSON.stringify([
-          profile.fullName,
-          profile.email,
+          user.id,
+          user.fullName,
         ])}
-        user={profile}
-        onPreview={setPreview}
+        user={user}
+        onSave={onProfileUpdated}
       />
 
-      <SecurityAccess
-  onOpenSecurity={handleOpenSecurity}
-/>
+      {/* SECURITY ACCESS */}
 
-<div
-  ref={securityRef}
-  className="scroll-mt-24"
->
-  <ChangePassword user={user} />
-</div>
+      <SecurityAccess
+        onOpenSecurity={handleOpenSecurity}
+      />
+
+      {/* CHANGE PASSWORD */}
+
+      <div
+        ref={securityRef}
+        className="scroll-mt-24"
+      >
+        <ChangePassword
+          user={user}
+          onPasswordChanged={
+            onPasswordChanged
+          }
+        />
+      </div>
     </div>
   );
 }
 
+// ==========================================
+// ADMINISTRATOR PROFILE PAGE
+// ==========================================
+
 export default function AdminProfile() {
-  const { user } = useAuth();
+  const {
+    user,
+    updateUser,
+    clearSession,
+  } = useAuth();
 
-console.log("Auth provider:", user?.authProvider);
+  const navigate = useNavigate();
 
-  if (!user) {
+  const [profile, setProfile] =
+    useState(null);
+
+  const [isLoading, setIsLoading] =
+    useState(true);
+
+  const [loadError, setLoadError] =
+    useState("");
+
+  const [retryCount, setRetryCount] =
+    useState(0);
+
+  const [sessionExpired, setSessionExpired] =
+  useState(false);
+
+  const userId = user?.id;
+
+  // LOAD ADMINISTRATOR PROFILE
+
+  useEffect(() => {
+    if (!userId) {
+      setProfile(null);
+      setIsLoading(false);
+      return;
+    }
+
+    let active = true;
+
+    const loadProfile = async () => {
+      setIsLoading(true);
+      setLoadError("");
+      setProfile(null);
+
+      try {
+        const response =
+          await getAdminProfile();
+
+        if (!active) {
+          return;
+        }
+
+        setProfile(response.user);
+      } catch (error) {
+        if (!active) {
+          return;
+        }
+
+        if (error.response?.status === 401) {
+           setSessionExpired(true);
+            return;
+     }
+
+        setLoadError(
+          error.response?.data?.message ||
+            "Unable to retrieve your administrator profile."
+        );
+      } finally {
+        if (active) {
+          setIsLoading(false);
+        }
+      }
+    };
+
+    loadProfile();
+
+    return () => {
+      active = false;
+    };
+  }, [userId, retryCount]);
+
+  // RETRY PROFILE REQUEST
+
+  const handleRetry = () => {
+    setRetryCount(
+      (previous) => previous + 1
+    );
+  };
+
+  // HANDLE SUCCESSFUL PROFILE UPDATE
+
+  const handleProfileUpdated = (
+    updatedProfile
+  ) => {
+    setProfile(updatedProfile);
+
+    updateUser(updatedProfile);
+  };
+
+  // HANDLE SUCCESSFUL PASSWORD CHANGE
+
+  const handlePasswordChanged = () => {
+    clearSession();
+
+    navigate("/login", {
+      replace: true,
+    });
+  };
+
+  // LOADING STATE
+
+  if (isLoading) {
     return (
       <div
-        className="flex min-h-[50vh] items-center
-          justify-center text-sm text-gray-500"
+        role="status"
+        className="flex min-h-[60vh]
+          flex-col items-center
+          justify-center gap-4"
       >
-        Administrator information is unavailable.
+        <LoaderCircle
+          size={36}
+          className="animate-spin
+            text-[#1F483A]"
+        />
+
+        <p
+          className="text-sm
+            text-[#737D76]"
+        >
+          Loading administrator profile...
+        </p>
       </div>
     );
   }
 
+  // ERROR STATE
+
+  if (loadError) {
+    return (
+      <div
+        className="flex min-h-[60vh]
+          items-center justify-center p-4"
+      >
+        <div
+          className="w-full max-w-md
+            rounded-2xl border
+            border-[#E2E7E2] bg-white
+            p-8 text-center"
+        >
+          <div
+            className="mx-auto mb-4
+              flex h-14 w-14 items-center
+              justify-center rounded-full
+              bg-red-50 text-red-500"
+          >
+            <AlertCircle size={28} />
+          </div>
+
+          <h2
+            className="text-lg font-semibold
+              text-[#1D392F]"
+          >
+            Unable to Load Profile
+          </h2>
+
+          <p
+            role="alert"
+            className="mt-2 text-sm
+              text-[#737D76]"
+          >
+            {loadError}
+          </p>
+
+          <button
+            type="button"
+            onClick={handleRetry}
+            className="mt-6 inline-flex
+              items-center gap-2 rounded-xl
+              bg-[#1F483A] px-5 py-3
+              text-sm font-medium
+              text-white
+              hover:bg-[#17392E]"
+          >
+            <RefreshCw size={16} />
+            Try Again
+          </button>
+        </div>
+      </div>
+    );
+  }
+
+  // PROFILE UNAVAILABLE
+
+  if (!user || !profile) {
+    return (
+      <div
+        className="rounded-2xl border
+          border-[#E2E7E2] bg-white
+          p-8 text-center"
+      >
+        <p className="text-[#737D76]">
+          Administrator profile is unavailable.
+        </p>
+      </div>
+    );
+  }
+
+  // RENDER PROFILE PAGE
+
   return (
     <ProfileContent
-      key={JSON.stringify([
-        user.id,
-        user.fullName,
-        user.email,
-        user.authProvider,
-      ])}
-      user={user}
+      key={profile.id}
+      user={profile}
+      onProfileUpdated={
+        handleProfileUpdated
+      }
+      onPasswordChanged={
+        handlePasswordChanged
+      }
     />
   );
 }
