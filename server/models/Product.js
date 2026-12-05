@@ -59,19 +59,29 @@ function isValidMoney(value) {
 // PRODUCT IMAGE SUB-SCHEMA
 // ==========================================
 
-const productImageSchema = new mongoose.Schema(
+
+const imageSchema = new mongoose.Schema(
   {
     url: {
       type: String,
-      required: [true, "Image URL is required."],
+      required: true,
       trim: true,
-      maxlength: [
-        2048,
-        "Image URL cannot exceed 2048 characters.",
-      ],
+      maxlength: 2048,
+
       validate: {
-        validator: isValidHttpUrl,
-        message: "Image URL must use HTTP or HTTPS.",
+        validator(value) {
+          try {
+            const url = new URL(value);
+
+            return ["http:", "https:"].includes(
+              url.protocol
+            );
+          } catch {
+            return false;
+          }
+        },
+
+        message: "Invalid image URL.",
       },
     },
 
@@ -86,10 +96,7 @@ const productImageSchema = new mongoose.Schema(
       type: String,
       trim: true,
       default: "",
-      maxlength: [
-        150,
-        "Image alternative text cannot exceed 150 characters.",
-      ],
+      maxlength: 150,
     },
 
     isPrimary: {
@@ -382,46 +389,57 @@ const productSchema = new mongoose.Schema(
     // PRODUCT IMAGES
     // ======================================
 
-    images: {
-      type: [productImageSchema],
-      default: [],
-      validate: [
-        {
-          validator: function (images) {
-            return images.length <= MAX_PRODUCT_IMAGES;
-          },
-          message:
-            `A product can contain a maximum of ${MAX_PRODUCT_IMAGES} images.`,
-        },
-        {
-          validator: function (images) {
-            const urls = images.map(
-              (image) => image.url
-            );
+    
+images: {
+  type: [imageSchema],
 
-            return (
-              new Set(urls).size === urls.length
-            );
-          },
-          message: "Duplicate image URLs are not allowed.",
-        },
-        {
-          validator: function (images) {
-            if (images.length === 0) {
-              return true;
-            }
+  default: [],
 
-            return (
-              images.filter(
-                (image) => image.isPrimary
-              ).length === 1
-            );
-          },
-          message:
-            "A product with images must have exactly one primary image.",
-        },
-      ],
+  validate: [
+    {
+      validator(images) {
+        return images.length <= 8;
+      },
+
+      message:
+        "A product can contain a maximum of 8 images.",
     },
+
+    {
+      validator(images) {
+        const publicIds = images
+          .map((image) => image.publicId)
+          .filter(Boolean);
+
+        return (
+          new Set(publicIds).size ===
+          publicIds.length
+        );
+      },
+
+      message:
+        "Duplicate image public IDs are not allowed.",
+    },
+
+    {
+      validator(images) {
+        if (images.length === 0) {
+          return true;
+        }
+
+        return (
+          images.filter(
+            (image) => image.isPrimary
+          ).length === 1
+        );
+      },
+
+      message:
+        "A product gallery must have exactly one primary image.",
+    },
+  ],
+},
+
 
     // ======================================
     // FURNITURE SPECIFICATIONS
@@ -705,6 +723,25 @@ productSchema.index(
     name: "product_search_index",
   }
 );
+
+
+productSchema.pre("validate", function () {
+  if (!this.images?.length) {
+    return;
+  }
+
+  const primaryIndex = this.images.findIndex(
+    (image) => image.isPrimary
+  );
+
+  const selectedIndex =
+    primaryIndex === -1 ? 0 : primaryIndex;
+
+  this.images.forEach((image, index) => {
+    image.isPrimary = index === selectedIndex;
+  });
+});
+
 
 // ==========================================
 // EXPORT PRODUCT MODEL
