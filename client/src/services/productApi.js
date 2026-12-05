@@ -1,0 +1,172 @@
+
+import api from "./api";
+
+// ==========================================
+// ADMIN PRODUCT APIs
+// ==========================================
+
+export async function getProducts(params = {}) {
+  const response = await api.get(
+    "/admin/products",
+    { params }
+  );
+
+  return response.data;
+}
+
+export async function getProductStats() {
+  const response = await api.get(
+    "/admin/products/stats"
+  );
+
+  return response.data;
+}
+
+export async function getProduct(id) {
+  const response = await api.get(
+    `/admin/products/${id}`
+  );
+
+  return response.data;
+}
+
+export async function createProduct(data) {
+  const response = await api.post(
+    "/admin/products",
+    data
+  );
+
+  return response.data;
+}
+
+export async function updateProduct(id, data) {
+  const response = await api.patch(
+    `/admin/products/${id}`,
+    data
+  );
+
+  return response.data;
+}
+
+export async function updateProductStatus(
+  id,
+  data
+) {
+  const response = await api.patch(
+    `/admin/products/${id}/status`,
+    data
+  );
+
+  return response.data;
+}
+
+export async function updateFeaturedStatus(
+  id,
+  data
+) {
+  const response = await api.patch(
+    `/admin/products/${id}/featured`,
+    data
+  );
+
+  return response.data;
+}
+
+export async function updateProductStock(
+  id,
+  data
+) {
+  const response = await api.patch(
+    `/admin/products/${id}/stock`,
+    data
+  );
+
+  return response.data;
+}
+
+export async function deleteProduct(id) {
+  const response = await api.delete(
+    `/admin/products/${id}`
+  );
+
+  return response.data;
+}
+
+// ==========================================
+// CATEGORY SELECTION
+// ==========================================
+
+export async function getProductCategories() {
+  const categories = [];
+  const limit = 100;
+
+  let page = 1;
+  let totalPages = 1;
+
+  do {
+    const response = await api.get(
+      "/admin/categories",
+      {
+        params: { page, limit },
+      }
+    );
+
+    const data = response.data;
+
+    if (!Array.isArray(data.categories)) {
+      throw new Error(
+        "Invalid category API response."
+      );
+    }
+
+    categories.push(...data.categories);
+
+    totalPages =
+      Number(data.pagination?.totalPages) || 1;
+
+    page += 1;
+  } while (page <= totalPages);
+
+  return [
+    ...new Map(
+      categories.map((category) => [
+        category._id,
+        category,
+      ])
+    ).values(),
+  ];
+}
+
+// ==========================================
+// PUBLIC PRODUCT APIs
+// ==========================================
+
+export async function getPublicProducts(
+  params = {}
+) {
+  const response = await api.get(
+    "/products",
+    { params }
+  );
+
+  return response.data;
+}
+
+export async function getFeaturedProducts(
+  params = {}
+) {
+  const response = await api.get(
+    "/products/featured",
+    { params }
+  );
+
+  return response.data;
+}
+
+export async function getPublicProduct(slug) {
+  const response = await api.get(
+    `/products/${encodeURIComponent(slug)}`
+  );
+
+  return response.data;
+}
