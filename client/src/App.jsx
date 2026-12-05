@@ -18,7 +18,6 @@ import Shop from "./pages/customer/Shop";
 import Account from "./pages/customer/Account";
 import Products from "./pages/customer/Products";
 import ProductDetails from "./pages/customer/ProductDetails";
-
 // Admin pages
 import AdminDashboard from "./pages/admin/AdminDashboard";
 import AdminAnalytics from
@@ -26,6 +25,9 @@ import AdminAnalytics from
 import AdminProfile from "./pages/admin/AdminProfile";
 import AdminSettings from "./pages/admin/AdminSettings";
 import AdminCategories from "./pages/admin/AdminCategories";
+import AdminProducts from "./pages/admin/AdminProducts";
+import AdminProductForm from "./pages/admin/AdminProductForm";
+
 
 // Route protection
 import ProtectedRoute from "./routes/ProtectedRoute";
@@ -38,8 +40,6 @@ import AdminPlaceholder from
   "./pages/admin/AdminPlaceholder";
 
 import {
-  Package,
-  Layers,
   Warehouse,
   ShoppingBag,
   Users,
@@ -169,14 +169,14 @@ export default function App() {
           />
 
           <Route
-  path="/products"
-  element={<Products />}
-/>
+            path="/products"
+            element={<Products />}
+          />
 
           <Route
-  path="/products/:id"
-  element={<ProductDetails />}
-/>
+            path="/products/:id"
+            element={<ProductDetails />}
+          />
 
           <Route
             path="/cart"
@@ -253,13 +253,17 @@ export default function App() {
 
     <Route
       path="products"
-      element={
-        <AdminPlaceholder
-          title="Product Management"
-          description="Manage your furniture products and collections."
-          icon={Package}
-        />
-      }
+      element={<AdminProducts />}
+    />
+
+    <Route
+      path="products/new"
+      element={<AdminProductForm />}
+    />
+
+    <Route
+      path="products/:id/edit"
+      element={<AdminProductForm />}
     />
 
     {/* Category Management */}
