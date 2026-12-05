@@ -220,8 +220,7 @@ export const changeAdminPassword = async (
 
     // 9. Clear authentication cookie
 
-    res.clearCookie("jwt", getCookieOptions());
-
+     res.clearCookie("token", getCookieOptions());
     // 10. Return success response
 
     return res.status(200).json({

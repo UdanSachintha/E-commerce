@@ -31,7 +31,7 @@ export const generateToken = (
     }
   );
 
-  res.cookie("jwt", token, {
+  res.cookie("token", token, {
     httpOnly: true,
 
     secure:
