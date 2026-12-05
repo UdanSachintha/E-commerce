@@ -21,7 +21,8 @@
   "scripts": {
     "start": "node server.js",
     "test:cloudinary": "node scripts/testCloudinary.js",
-    "test:cloudinary:upload": "node scripts/testCloudinaryUpload.js"
+    "test:cloudinary:upload": "node scripts/testCloudinaryUpload.js",
+    "test:images": "node scripts/testImageMiddleware.js"
   },
   "keywords": [],
   "author": "",
