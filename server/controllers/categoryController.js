@@ -1,6 +1,7 @@
 import mongoose from "mongoose";
 
 import Category from "../models/Category.js";
+import Product from "../models/Product.js";
 
 import { generateSlug } from "../utils/generateSlug.js";
 
@@ -971,6 +972,18 @@ export const deleteCategory = async (
         404
       );
     }
+
+    const productExists = await Product.exists({
+  category: category._id,
+});
+
+if (productExists) {
+  return res.status(409).json({
+    success: false,
+    message:
+      "Cannot delete a category that contains products. Move or remove its products first.",
+  });
+}
 
     // Check for subcategories
 
