@@ -16,6 +16,23 @@ import {
 } from "../controllers/settingsController.js";
 
 import {
+  createCategory,
+  getAdminCategories,
+  getAdminCategoryById,
+  updateCategory,
+  updateCategoryStatus,
+  deleteCategory,
+} from "../controllers/categoryController.js";
+
+import {
+  validateCreateCategory,
+  validateUpdateCategory,
+  validateCategoryStatus,
+  validateCategoryId,
+  validateAdminCategoryQuery,
+} from "../middleware/categoryValidation.js";
+
+import {
   notificationEventTypes,
 } from "../models/NotificationPreferences.js";
 
@@ -832,6 +849,58 @@ router.patch(
   validateRequest,
 
   updateNotificationPreferences
+);
+
+// ==========================================
+// CATEGORY MANAGEMENT ROUTES
+// ==========================================
+
+// Get all categories
+
+router.get(
+  "/categories",
+  validateAdminCategoryQuery,
+  getAdminCategories
+);
+
+// Get category by ID
+
+router.get(
+  "/categories/:id",
+  validateCategoryId,
+  getAdminCategoryById
+);
+
+// Create category
+
+router.post(
+  "/categories",
+  validateCreateCategory,
+  createCategory
+);
+
+// Update category status
+
+router.patch(
+  "/categories/:id/status",
+  validateCategoryStatus,
+  updateCategoryStatus
+);
+
+// Update category details
+
+router.patch(
+  "/categories/:id",
+  validateUpdateCategory,
+  updateCategory
+);
+
+// Delete category
+
+router.delete(
+  "/categories/:id",
+  validateCategoryId,
+  deleteCategory
 );
 
 export default router;
