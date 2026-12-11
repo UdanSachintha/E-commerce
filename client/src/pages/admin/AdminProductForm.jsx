@@ -14,20 +14,44 @@ import {
 import toast from "react-hot-toast";
 
 import {
+  CloudUpload,
+  Image as ImageIcon,
+  Images,
+  ImagePlus,
+  Plus,
+  X,
+  Star,
+  Upload,
+  LoaderCircle,
+  AlertCircle,
+  CheckCircle2,
+  RefreshCw,
+  ShieldCheck,
+  Info,
+  Eye,
+  Pencil,
+  Trash2,
   ArrowLeft,
+  ArrowRight,
+  ChevronLeft,
+  ChevronRight,
+  AlertTriangle,
   Package,
   Wallet,
   Boxes,
   Ruler,
-  ImagePlus,
   Settings2,
   Save,
-  Plus,
-  Trash2,
-  Star,
-  LoaderCircle,
-  AlertTriangle,
 } from "lucide-react";
+
+import {
+  getProductImages,
+  uploadProductImages,
+  setPrimaryImage,
+  updateProductImage,
+  reorderProductImages,
+  deleteProductImage,
+} from "../../services/uploadApi";
 
 import {
   getProduct,

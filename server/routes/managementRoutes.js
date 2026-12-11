@@ -1,0 +1,140 @@
+
+import express from "express";
+
+import {
+  protect,
+  authorize,
+} from "../middleware/authMiddleware.js";
+
+import {
+  asyncHandler,
+} from "../utils/managementUtils.js";
+
+import {
+  getInventory,
+  getInventoryStats,
+  adjustStock,
+  getStockMovements,
+} from "../controllers/inventoryController.js";
+
+import {
+  getOrders,
+  getOrderStats,
+  getOrderById,
+  updateOrderStatus,
+  recordCashPayment,
+} from "../controllers/orderController.js";
+
+import {
+  getCustomers,
+  getCustomerStats,
+  getCustomerById,
+  updateCustomerStatus,
+} from "../controllers/customerController.js";
+
+import {
+  getReviews,
+  getReviewStats,
+  updateReviewStatus,
+  deleteReview,
+} from "../controllers/reviewController.js";
+
+const router = express.Router();
+
+router.use(protect);
+router.use(authorize("admin"));
+
+// INVENTORY
+
+router.get(
+  "/inventory/stats",
+  asyncHandler(getInventoryStats)
+);
+
+router.get(
+  "/inventory/movements",
+  asyncHandler(getStockMovements)
+);
+
+router.get(
+  "/inventory",
+  asyncHandler(getInventory)
+);
+
+router.patch(
+  "/inventory/:id/adjust",
+  asyncHandler(adjustStock)
+);
+
+// ORDERS
+
+router.get(
+  "/orders/stats",
+  asyncHandler(getOrderStats)
+);
+
+router.get(
+  "/orders",
+  asyncHandler(getOrders)
+);
+
+router.get(
+  "/orders/:id",
+  asyncHandler(getOrderById)
+);
+
+router.patch(
+  "/orders/:id/status",
+  asyncHandler(updateOrderStatus)
+);
+
+router.patch(
+  "/orders/:id/cash-payment",
+  asyncHandler(recordCashPayment)
+);
+
+// CUSTOMERS
+
+router.get(
+  "/customers/stats",
+  asyncHandler(getCustomerStats)
+);
+
+router.get(
+  "/customers",
+  asyncHandler(getCustomers)
+);
+
+router.get(
+  "/customers/:id",
+  asyncHandler(getCustomerById)
+);
+
+router.patch(
+  "/customers/:id/status",
+  asyncHandler(updateCustomerStatus)
+);
+
+// REVIEWS
+
+router.get(
+  "/reviews/stats",
+  asyncHandler(getReviewStats)
+);
+
+router.get(
+  "/reviews",
+  asyncHandler(getReviews)
+);
+
+router.patch(
+  "/reviews/:id/status",
+  asyncHandler(updateReviewStatus)
+);
+
+router.delete(
+  "/reviews/:id",
+  asyncHandler(deleteReview)
+);
+
+export default router;

@@ -26,8 +26,10 @@ import AdminProfile from "./pages/admin/AdminProfile";
 import AdminSettings from "./pages/admin/AdminSettings";
 import AdminCategories from "./pages/admin/AdminCategories";
 import AdminProducts from "./pages/admin/AdminProducts";
-import AdminProductForm from "./pages/admin/AdminProductForm";
-
+import AdminProductForm from "./pages/admin/AdminProductForm";import AdminInventory from "./pages/admin/AdminInventory";
+import AdminOrders from "./pages/admin/AdminOrders";
+import AdminCustomers from "./pages/admin/AdminCustomers";
+import AdminReviews from "./pages/admin/AdminReviews";
 
 // Route protection
 import ProtectedRoute from "./routes/ProtectedRoute";
@@ -268,62 +270,23 @@ export default function App() {
 
     {/* Category Management */}
 
-    <Route
-  path="categories"
-  element={<AdminCategories />}
-/>
+    <Route path="categories"element={<AdminCategories />}/>
 
     {/* Inventory Management */}
 
-    <Route
-      path="inventory"
-      element={
-        <AdminPlaceholder
-          title="Inventory Management"
-          description="Monitor stock levels and product availability."
-          icon={Warehouse}
-        />
-      }
-    />
+    <Route path="inventory" element={<AdminInventory />} />
 
     {/* Order Management */}
 
-    <Route
-      path="orders"
-      element={
-        <AdminPlaceholder
-          title="Order Management"
-          description="Manage customer orders and fulfilment."
-          icon={ShoppingBag}
-        />
-      }
-    />
+    <Route path="orders" element={<AdminOrders />} />
 
     {/* Customer Management */}
 
-    <Route
-      path="customers"
-      element={
-        <AdminPlaceholder
-          title="Customer Management"
-          description="Manage registered customer accounts."
-          icon={Users}
-        />
-      }
-    />
+    <Route path="customers" element={<AdminCustomers />} />
 
     {/* Review Management */}
 
-    <Route
-      path="reviews"
-      element={
-        <AdminPlaceholder
-          title="Review Management"
-          description="Monitor product ratings and customer feedback."
-          icon={Star}
-        />
-      }
-    />
+    <Route path="reviews" element={<AdminReviews />} />
 
     {/* Sales Analytics */}
 
