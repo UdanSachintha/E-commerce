@@ -17,6 +17,7 @@ import {
   CloudUpload,
   Image as ImageIcon,
   Images,
+  ImagePlus,
   Plus,
   X,
   Star,
@@ -35,6 +36,11 @@ import {
   ChevronLeft,
   ChevronRight,
   AlertTriangle,
+  Package,
+  Wallet,
+  Boxes,
+  Ruler,
+  Settings2,
   Save,
 } from "lucide-react";
 
@@ -46,6 +52,13 @@ import {
   reorderProductImages,
   deleteProductImage,
 } from "../../services/uploadApi";
+
+import {
+  getProduct,
+  createProduct,
+  updateProduct,
+  getProductCategories,
+} from "../../services/productApi";
 
 const rooms = [
   { value: "living-room", label: "Living Room" },
