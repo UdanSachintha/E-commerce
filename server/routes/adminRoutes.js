@@ -75,6 +75,8 @@ import {
   validateUnmanagedImages,
 } from "../middleware/productValidation.js";
 
+import managementRoutes from "./managementRoutes.js";
+
 const router = express.Router();
 
 // ==========================================
@@ -1001,5 +1003,7 @@ router.delete(
   validateProductId,
   deleteProduct
 );
+
+router.use("/", managementRoutes);
 
 export default router;
