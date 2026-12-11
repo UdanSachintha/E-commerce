@@ -14,27 +14,38 @@ import {
 import toast from "react-hot-toast";
 
 import {
-  ArrowLeft,
-  Package,
-  Wallet,
-  Boxes,
-  Ruler,
-  ImagePlus,
-  Settings2,
-  Save,
+  CloudUpload,
+  Image as ImageIcon,
+  Images,
   Plus,
-  Trash2,
+  X,
   Star,
+  Upload,
   LoaderCircle,
+  AlertCircle,
+  CheckCircle2,
+  RefreshCw,
+  ShieldCheck,
+  Info,
+  Eye,
+  Pencil,
+  Trash2,
+  ArrowLeft,
+  ArrowRight,
+  ChevronLeft,
+  ChevronRight,
   AlertTriangle,
+  Save,
 } from "lucide-react";
 
 import {
-  getProduct,
-  createProduct,
-  updateProduct,
-  getProductCategories,
-} from "../../services/productApi";
+  getProductImages,
+  uploadProductImages,
+  setPrimaryImage,
+  updateProductImage,
+  reorderProductImages,
+  deleteProductImage,
+} from "../../services/uploadApi";
 
 const rooms = [
   { value: "living-room", label: "Living Room" },
