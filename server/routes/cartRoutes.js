@@ -12,34 +12,48 @@ import {
   updateCartItem,
   removeCartItem,
   clearCart,
+  validateCartCheckout,
+  verifyCartCheckout,
 } from "../controllers/cartController.js";
 
 import {
   validateAddCartItem,
   validateCartProductId,
   validateUpdateCartItem,
+  validateCheckoutRequest,
+  validateCheckoutTokenRequest,
 } from "../middleware/cartValidation.js";
 
 const router = express.Router();
 
-// PROTECT ALL SHOPPING CART ROUTES
+// AUTHENTICATION AND AUTHORIZATION
 
 router.use(protect);
 
 router.use(authorize("customer"));
 
-// GET CUSTOMER CART
+// GET CART
 
-router.get(
-  "/",
-  getCart
+router.get("/", getCart);
+
+// GET CART COUNT
+
+router.get("/count", getCartCount);
+
+// CHECKOUT VALIDATION
+
+router.post(
+  "/validate",
+  validateCheckoutRequest,
+  validateCartCheckout
 );
 
-// GET CART ITEM COUNT
+// VERIFY CHECKOUT QUOTATION
 
-router.get(
-  "/count",
-  getCartCount
+router.post(
+  "/verify-checkout",
+  validateCheckoutTokenRequest,
+  verifyCartCheckout
 );
 
 // ADD PRODUCT
@@ -50,10 +64,11 @@ router.post(
   addCartItem
 );
 
-// UPDATE PRODUCT QUANTITY
+// UPDATE QUANTITY
 
 router.patch(
   "/items/:productId",
+  validateCartProductId,
   validateUpdateCartItem,
   updateCartItem
 );
@@ -68,9 +83,6 @@ router.delete(
 
 // CLEAR CART
 
-router.delete(
-  "/",
-  clearCart
-);
+router.delete("/", clearCart);
 
 export default router;
