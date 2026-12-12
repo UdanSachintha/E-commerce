@@ -1,7 +1,5 @@
 import api from "./api";
 
-// GET CUSTOMER CART
-
 export async function getCart(signal) {
   const response = await api.get("/cart", {
     signal,
@@ -10,17 +8,14 @@ export async function getCart(signal) {
   return response.data;
 }
 
-// GET CART COUNT
-
 export async function getCartCount(signal) {
-  const response = await api.get("/cart/count", {
-    signal,
-  });
+  const response = await api.get(
+    "/cart/count",
+    { signal }
+  );
 
   return response.data;
 }
-
-// ADD PRODUCT TO CART
 
 export async function addCartItem(
   productId,
@@ -37,8 +32,6 @@ export async function addCartItem(
   return response.data;
 }
 
-// UPDATE PRODUCT QUANTITY
-
 export async function updateCartItem(
   productId,
   quantity
@@ -53,8 +46,6 @@ export async function updateCartItem(
   return response.data;
 }
 
-// REMOVE PRODUCT FROM CART
-
 export async function removeCartItem(productId) {
   const response = await api.delete(
     `/cart/items/${encodeURIComponent(productId)}`
@@ -63,10 +54,38 @@ export async function removeCartItem(productId) {
   return response.data;
 }
 
-// CLEAR SHOPPING CART
-
 export async function clearCart() {
   const response = await api.delete("/cart");
+
+  return response.data;
+}
+
+export async function validateCartCheckout(
+  expectedItems
+) {
+  const response = await api.post(
+    "/cart/validate",
+    {
+      expectedItems,
+    }
+  );
+
+  return response.data;
+}
+
+export async function verifyCartCheckout(
+  token,
+  signal
+) {
+  const response = await api.post(
+    "/cart/verify-checkout",
+    {
+      token,
+    },
+    {
+      signal,
+    }
+  );
 
   return response.data;
 }
