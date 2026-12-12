@@ -18,6 +18,7 @@ import Shop from "./pages/customer/Shop";
 import Account from "./pages/customer/Account";
 import Products from "./pages/customer/Products";
 import ProductDetails from "./pages/customer/ProductDetails";
+import Cart from "./pages/customer/Cart";
 // Admin pages
 import AdminDashboard from "./pages/admin/AdminDashboard";
 import AdminAnalytics from
@@ -182,7 +183,7 @@ export default function App() {
 
           <Route
             path="/cart"
-            element={<ComingSoon title="Shopping Cart" />}
+            element={<Cart />}
           />
 
           <Route
