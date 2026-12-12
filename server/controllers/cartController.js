@@ -8,6 +8,11 @@ import Cart, {
 import Product from "../models/Product.js";
 import Category from "../models/Category.js";
 
+import {
+  createCheckoutToken,
+  verifyCheckoutToken,
+} from "../utils/cartCheckoutToken.js";
+
 const MAX_UPDATE_ATTEMPTS = 3;
 
 // CREATE HTTP ERROR
@@ -817,5 +822,279 @@ export async function clearCart(
     });
   } catch (error) {
     return handleError(error, res, next);
+  }
+}
+
+// COMPARE CUSTOMER-REVIEWED CART WITH CURRENT CART
+
+function compareCartItems(expectedItems, cart) {
+  const currentItems = new Map(
+    cart.items.map((item) => [
+      String(item.productId),
+      item,
+    ])
+  );
+
+  const expectedMap = new Map(
+    expectedItems.map((item) => [
+      String(item.productId),
+      item,
+    ])
+  );
+
+  const priceChanges = [];
+
+  const quantityChanges = [];
+
+  const removedItems = [];
+
+  const addedItems = [];
+
+  for (const expected of expectedItems) {
+    const productId = String(expected.productId);
+
+    const current = currentItems.get(productId);
+
+    if (!current) {
+      removedItems.push({
+        productId,
+      });
+
+      continue;
+    }
+
+    if (
+      current.effectivePrice !== null &&
+      expected.effectivePrice !==
+        current.effectivePrice
+    ) {
+      priceChanges.push({
+        productId,
+
+        name: current.name,
+
+        previousPrice: expected.effectivePrice,
+
+        currentPrice: current.effectivePrice,
+
+        difference:
+          current.effectivePrice -
+          expected.effectivePrice,
+      });
+    }
+
+    if (
+      expected.quantity !== current.quantity
+    ) {
+      quantityChanges.push({
+        productId,
+
+        name: current.name,
+
+        previousQuantity: expected.quantity,
+
+        currentQuantity: current.quantity,
+      });
+    }
+  }
+
+  for (const current of cart.items) {
+    if (
+      !expectedMap.has(
+        String(current.productId)
+      )
+    ) {
+      addedItems.push({
+        productId: current.productId,
+
+        name: current.name,
+
+        quantity: current.quantity,
+      });
+    }
+  }
+
+  return {
+    priceChanges,
+
+    quantityChanges,
+
+    removedItems,
+
+    addedItems,
+
+    hasChanges:
+      priceChanges.length > 0 ||
+      quantityChanges.length > 0 ||
+      removedItems.length > 0 ||
+      addedItems.length > 0,
+  };
+}
+
+// VALIDATE CHECKOUT ELIGIBILITY
+
+export async function validateCartCheckout(
+  req,
+  res,
+  next
+) {
+  try {
+    const customerId = req.user._id;
+
+    const cartDocument =
+      await Cart.findOrCreate(customerId);
+
+    const cart = await formatCart(cartDocument);
+
+    const changes = compareCartItems(
+      req.body.expectedItems,
+      cart
+    );
+
+    const unavailableItems = cart.items
+      .filter((item) => !item.isAvailable)
+      .map((item) => ({
+        productId: item.productId,
+
+        name: item.name,
+
+        quantity: item.quantity,
+
+        maxQuantity: item.maxQuantity,
+
+        status: item.availabilityStatus,
+
+        message: item.availabilityMessage,
+      }));
+
+    if (cart.items.length === 0) {
+      return res.status(409).json({
+        success: false,
+
+        code: "CART_EMPTY",
+
+        message: "Your shopping cart is empty.",
+
+        cart,
+
+        changes,
+
+        unavailableItems,
+      });
+    }
+
+    if (
+      !cart.canCheckout ||
+      unavailableItems.length > 0
+    ) {
+      return res.status(409).json({
+        success: false,
+
+        code: "CART_UNAVAILABLE_ITEMS",
+
+        message:
+          "Update or remove unavailable products before checkout.",
+
+        cart,
+
+        changes,
+
+        unavailableItems,
+      });
+    }
+
+    if (changes.hasChanges) {
+      return res.status(409).json({
+        success: false,
+
+        code: "CART_CHANGED",
+
+        message:
+          "Your cart has changed. Review the updated prices and quantities.",
+
+        cart,
+
+        changes,
+
+        unavailableItems,
+      });
+    }
+
+    const quotation = createCheckoutToken(
+      customerId,
+      cart
+    );
+
+    return res.status(200).json({
+      success: true,
+
+      message:
+        "Shopping cart validated successfully.",
+
+      cart,
+
+      changes,
+
+      checkout: {
+        eligible: true,
+
+        token: quotation.token,
+
+        expiresAt: quotation.expiresAt,
+      },
+    });
+  } catch (error) {
+    next(error);
+  }
+}
+
+// VERIFY AN EXISTING CHECKOUT QUOTATION
+
+export async function verifyCartCheckout(
+  req,
+  res,
+  next
+) {
+  try {
+    const customerId = req.user._id;
+
+    const cartDocument =
+      await Cart.findOrCreate(customerId);
+
+    const cart = await formatCart(cartDocument);
+
+    const valid = verifyCheckoutToken(
+      req.body.token,
+      customerId,
+      cart
+    );
+
+    if (!valid) {
+      return res.status(409).json({
+        success: false,
+
+        code: "CHECKOUT_QUOTE_INVALID",
+
+        message:
+          "Your checkout quotation has expired or your cart has changed. Please review your cart again.",
+
+        cart,
+      });
+    }
+
+    return res.status(200).json({
+      success: true,
+
+      message:
+        "Checkout quotation is valid.",
+
+      cart,
+
+      checkout: {
+        eligible: true,
+      },
+    });
+  } catch (error) {
+    next(error);
   }
 }
