@@ -6,6 +6,7 @@ import AccountMenu from "../components/common/AccountMenu";
 import MegaMenu from "../components/common/MegaMenu";
 import { categories } from "../data/categories";
 import useScrollToTop from "../hooks/useScrollToTop";
+import useCart from "../hooks/useCart";
 
 function ShopContainer({
   children,
@@ -243,6 +244,12 @@ function ShopNavbar() {
     }, 180);
   };
 
+  const {
+  totalItems,
+  loading: cartLoading,
+  error: cartError,
+} = useCart();
+
   // Close menus after navigation
 
   useEffect(() => {
@@ -398,12 +405,45 @@ function ShopNavbar() {
                 />
               </div>
 
-              <ShopNavIcon
-                icon={ShoppingBag}
-                label="Cart"
+              <Link
                 to="/cart"
-                count={cartCount}
-              />
+                aria-label={
+                  cartLoading
+                    ? "Shopping cart, loading"
+                    : cartError
+                      ? "Shopping cart, count unavailable"
+                      : `Shopping cart, ${totalItems} items`
+                }
+                title="Shopping Cart"
+                className="relative inline-flex
+                  h-10 w-10 items-center
+                  justify-center rounded-full
+                  text-[#1D392F] transition
+                  hover:bg-[#E8EEE5]"
+              >
+                <ShoppingBag
+                  size={23}
+                  strokeWidth={1.8}
+                />
+
+                {!cartLoading &&
+                  !cartError &&
+                  totalItems > 0 && (
+                    <span
+                      className="absolute -right-1 -top-1
+                        flex h-5 min-w-5 items-center
+                        justify-center rounded-full
+                        bg-[#1F483A] px-1
+                        text-[10px] font-semibold
+                        leading-none text-white
+                        ring-2 ring-white"
+                    >
+                      {totalItems > 99
+                        ? "99+"
+                        : totalItems}
+                    </span>
+                  )}
+              </Link>
 
               <div
                 className="hidden h-8 w-px

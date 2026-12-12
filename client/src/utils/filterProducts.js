@@ -4,6 +4,12 @@ export default function filterProducts(
   filters
 ) {
   let result = [...products];
+  const normalize = (value) =>
+    String(value || "")
+      .trim()
+      .toLowerCase()
+      .replaceAll("-", " ")
+      .replaceAll("_", " ");
 
   // 1. Search products
 
@@ -15,9 +21,12 @@ export default function filterProducts(
     result = result.filter((product) => {
       const searchableText = [
         product.name,
-        product.category,
+        product.category?.name || product.category,
         product.subcategory,
         product.type,
+        ...(Array.isArray(product.tags)
+          ? product.tags
+          : []),
       ]
         .join(" ")
         .replaceAll("-", " ")
@@ -36,7 +45,9 @@ export default function filterProducts(
   if (filters.category) {
     result = result.filter(
       (product) =>
-        product.categorySlug === filters.category
+        product.categorySlug === filters.category ||
+        product.category?.slug === filters.category ||
+        product.room === filters.category
     );
   }
 
@@ -44,8 +55,19 @@ export default function filterProducts(
 
   if (filters.type) {
     result = result.filter(
-      (product) =>
-        product.type === filters.type
+      (product) => {
+        const type = normalize(filters.type);
+        const tags = Array.isArray(product.tags)
+          ? product.tags
+          : [];
+
+        return (
+          normalize(product.type) === type ||
+          tags.some(
+            (tag) => normalize(tag) === type
+          )
+        );
+      }
     );
   }
 
@@ -53,9 +75,21 @@ export default function filterProducts(
 
   if (filters.subcategory) {
     result = result.filter(
-      (product) =>
-        product.subcategory?.toLowerCase() ===
-        filters.subcategory.toLowerCase()
+      (product) => {
+        const subcategory =
+          normalize(filters.subcategory);
+        const tags = Array.isArray(product.tags)
+          ? product.tags
+          : [];
+
+        return (
+          normalize(product.subcategory) ===
+            subcategory ||
+          tags.some(
+            (tag) => normalize(tag) === subcategory
+          )
+        );
+      }
     );
   }
 
@@ -64,7 +98,9 @@ export default function filterProducts(
   if (filters.minPrice !== "") {
     result = result.filter(
       (product) =>
-        product.price >= Number(filters.minPrice)
+        (product.effectivePrice ??
+          product.salePrice ??
+          product.price) >= Number(filters.minPrice)
     );
   }
 
@@ -73,7 +109,9 @@ export default function filterProducts(
   if (filters.maxPrice !== "") {
     result = result.filter(
       (product) =>
-        product.price <= Number(filters.maxPrice)
+        (product.effectivePrice ??
+          product.salePrice ??
+          product.price) <= Number(filters.maxPrice)
     );
   }
 
@@ -82,6 +120,7 @@ export default function filterProducts(
   if (filters.inStock) {
     result = result.filter(
       (product) => product.stock > 0
+        || product.isInStock === true
     );
   }
 
@@ -90,6 +129,7 @@ export default function filterProducts(
   if (filters.collection === "best-sellers") {
     result = result.filter(
       (product) => product.isBestSeller
+        || product.isFeatured
     );
   }
 
@@ -103,11 +143,19 @@ export default function filterProducts(
 
   switch (filters.sort) {
     case "price-low":
-      result.sort((a, b) => a.price - b.price);
+      result.sort(
+        (a, b) =>
+          (a.effectivePrice ?? a.salePrice ?? a.price) -
+          (b.effectivePrice ?? b.salePrice ?? b.price)
+      );
       break;
 
     case "price-high":
-      result.sort((a, b) => b.price - a.price);
+      result.sort(
+        (a, b) =>
+          (b.effectivePrice ?? b.salePrice ?? b.price) -
+          (a.effectivePrice ?? a.salePrice ?? a.price)
+      );
       break;
 
     case "name-asc":

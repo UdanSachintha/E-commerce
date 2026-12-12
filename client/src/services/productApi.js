@@ -142,14 +142,50 @@ export async function getProductCategories() {
 // ==========================================
 
 export async function getPublicProducts(
-  params = {}
+  params = {},
+  signal
 ) {
   const response = await api.get(
     "/products",
-    { params }
+    { params, signal }
   );
 
   return response.data;
+}
+
+export async function getAllPublicProducts(
+  signal
+) {
+  const products = [];
+  let page = 1;
+  let totalPages = 1;
+
+  do {
+    const response = await getPublicProducts(
+      { page, limit: 100 },
+      signal
+    );
+
+    if (
+      !response?.success ||
+      !Array.isArray(response.products)
+    ) {
+      throw new Error(
+        "Invalid public products response."
+      );
+    }
+
+    products.push(...response.products);
+
+    totalPages = Math.max(
+      1,
+      Number(response.pagination?.totalPages) || 1
+    );
+
+    page += 1;
+  } while (page <= totalPages);
+
+  return products;
 }
 
 export async function getFeaturedProducts(
@@ -163,9 +199,13 @@ export async function getFeaturedProducts(
   return response.data;
 }
 
-export async function getPublicProduct(slug) {
+export async function getPublicProduct(
+  slug,
+  signal
+) {
   const response = await api.get(
-    `/products/${encodeURIComponent(slug)}`
+    `/products/${encodeURIComponent(slug)}`,
+    { signal }
   );
 
   return response.data;

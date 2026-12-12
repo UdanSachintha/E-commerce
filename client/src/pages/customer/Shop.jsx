@@ -1,10 +1,10 @@
 import { Link } from "react-router-dom";
 import { ArrowRight, Sun, ShoppingBag, Heart, Package, UserRound, ArrowUpRight } from "lucide-react";
-import { shopProducts } from "../../data/shopProducts";
 import { motion, useReducedMotion } from "framer-motion";
 import useAuth from "../../hooks/useAuth";
 import { furnitureCategories } from "../../data/furnitureCategories";
 import ShopProductCard from "../../components/common/ShopProductCard";
+import usePublicProducts from "../../hooks/usePublicProducts";
 
 function ShopSectionHeading({
   subtitle,
@@ -63,16 +63,26 @@ function ShopSectionHeading({
 }
 
 export default function Shop() {
+  const {
+    products,
+    loading,
+    error,
+  } = usePublicProducts();
 
   // Get new arrival products
 
-  const newArrivals = shopProducts
+  const newArrivals = products
     .filter((product) => product.isNew)
+    .sort(
+      (a, b) =>
+        new Date(b.createdAt) -
+        new Date(a.createdAt)
+    )
     .slice(0, 4);
 
   // Get best-selling products
 
-  const bestSellers = shopProducts
+  const bestSellers = products
     .filter((product) => product.isBestSeller)
     .slice(0, 4);
 
@@ -97,6 +107,26 @@ export default function Shop() {
       {/* Furniture categories */}
 
       <ShopCategories />
+
+      {error && (
+        <p
+          role="alert"
+          className="rounded-xl border
+            border-red-200 bg-red-50
+            p-5 text-sm text-red-700"
+        >
+          {error}
+        </p>
+      )}
+
+      {loading && (
+        <p
+          role="status"
+          className="text-sm text-muted"
+        >
+          Loading products...
+        </p>
+      )}
 
       {/* New arrivals */}
 
