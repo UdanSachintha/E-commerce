@@ -5,6 +5,9 @@ import { Toaster } from "react-hot-toast";
 
 import App from "./App.jsx";
 import { AuthProvider } from "./context/Authcontext.jsx";
+import {
+  CartProvider,
+} from "./context/CartContext";
 
 import "./index.css";
 
@@ -12,7 +15,7 @@ createRoot(document.getElementById("root")).render(
   <StrictMode>
     <BrowserRouter>
       <AuthProvider>
-
+        <CartProvider>
         <App />
 
         <Toaster
@@ -35,7 +38,7 @@ createRoot(document.getElementById("root")).render(
             },
           }}
         />
-
+        </CartProvider>
       </AuthProvider>
     </BrowserRouter>
   </StrictMode>
