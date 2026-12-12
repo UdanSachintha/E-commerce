@@ -1,97 +1,30 @@
-import { Minus, Plus, ArrowLeft, ArrowRight, PackageSearch, ChevronLeft, ChevronRight, Maximize2, X, ShoppingBag, Heart, Truck, ShieldCheck, PackageCheck, Check, MessageSquare } from "lucide-react";
+import { Minus, Plus, ArrowLeft, ArrowRight, PackageSearch, ChevronLeft, ChevronRight, Maximize2, X, ShoppingBag, Heart, Truck, ShieldCheck, PackageCheck, Check, MessageSquare, LoaderCircle, CheckCircle2 } from "lucide-react";
 import { useEffect, useState } from "react";
-import { Link, useParams } from "react-router-dom";
+import { Link, useParams, useNavigate } from "react-router-dom";
 import { motion, useReducedMotion } from "framer-motion";
-import { shopProducts } from "../../data/shopProducts";
-import { productDetails } from "../../data/productDetails";
 import toast from "react-hot-toast";
 import formatCurrency from "../../utils/formatCurrency";
 import ShopProductCard from "../../components/common/ShopProductCard";
+import useCart from "../../hooks/useCart";
 
-function QuantitySelector({
-  quantity,
-  stock,
-  onChange,
-}) {
-  const decreaseQuantity = () => {
-    if (quantity > 1) {
-      onChange(quantity - 1);
-    }
-  };
-
-  const increaseQuantity = () => {
-    if (quantity < stock) {
-      onChange(quantity + 1);
-    }
-  };
-
-  return (
-    <div className="flex flex-wrap
-      items-center gap-4">
-
-      <div className="inline-flex items-center
-        overflow-hidden rounded-lg border
-        border-border bg-white">
-
-        <button
-          type="button"
-          onClick={decreaseQuantity}
-          disabled={quantity <= 1 || stock <= 0}
-          aria-label="Decrease quantity"
-          className="flex h-12 w-12
-            items-center justify-center
-            text-primary hover:bg-soft-green
-            disabled:cursor-not-allowed
-            disabled:opacity-30"
-        >
-          <Minus size={18} />
-        </button>
-
-        <span
-          aria-live="polite"
-          className="flex h-12 min-w-12
-            items-center justify-center
-            border-x border-border
-            text-sm font-semibold text-heading"
-        >
-          {quantity}
-        </span>
-
-        <button
-          type="button"
-          onClick={increaseQuantity}
-          disabled={quantity >= stock || stock <= 0}
-          aria-label="Increase quantity"
-          className="flex h-12 w-12
-            items-center justify-center
-            text-primary hover:bg-soft-green
-            disabled:cursor-not-allowed
-            disabled:opacity-30"
-        >
-          <Plus size={18} />
-        </button>
-
-      </div>
-
-      <p className="text-xs text-muted">
-        {stock > 0
-          ? `${stock} items available`
-          : "Currently unavailable"}
-      </p>
-
-    </div>
-  );
-}
+import useAuth from "../../hooks/useAuth";
+import usePublicProducts from "../../hooks/usePublicProducts";
 
 export default function ProductDetails() {
   const { id } = useParams();
 
   const reduceMotion = useReducedMotion();
 
-  // Find the product using its ID
+  const {
+    products,
+    loading,
+    error,
+  } = usePublicProducts();
 
-  const product = shopProducts.find(
-    (item) => String(item.id) === id
+  const product = products.find(
+    (item) =>
+      item.slug === id ||
+      String(item._id) === id
   );
 
   // Scroll to the top when the product changes
@@ -116,6 +49,47 @@ export default function ProductDetails() {
       document.title = previousTitle;
     };
   }, [product]);
+
+  if (loading) {
+    return (
+      <p
+        role="status"
+        className="flex min-h-[500px]
+          items-center justify-center
+          text-sm text-muted"
+      >
+        Loading product...
+      </p>
+    );
+  }
+
+  if (error) {
+    return (
+      <section
+        role="alert"
+        className="flex min-h-[500px]
+          flex-col items-center justify-center
+          px-6 py-16 text-center"
+      >
+        <h1 className="font-serif text-3xl
+          text-heading">
+          Products are unavailable
+        </h1>
+        <p className="mt-4 max-w-md
+          text-sm leading-7 text-muted">
+          {error}
+        </p>
+        <Link
+          to="/products"
+          className="mt-7 rounded-lg
+            bg-primary px-6 py-3
+            text-sm font-medium text-white"
+        >
+          Browse Products
+        </Link>
+      </section>
+    );
+  }
 
   // Handle invalid product IDs
 
@@ -177,10 +151,7 @@ export default function ProductDetails() {
 
   // Combine basic and detailed product information
 
-  const completeProduct = {
-    ...product,
-    ...productDetails[product.id],
-  };
+  const completeProduct = product;
 
   return (
     <motion.div
@@ -242,6 +213,7 @@ export default function ProductDetails() {
 
       <RelatedProducts
         product={completeProduct}
+        products={products}
       />
 
     </motion.div>
@@ -250,9 +222,22 @@ export default function ProductDetails() {
 function ProductGallery({
   product,
 }) {
-  const images = product.images?.length
+  const productImages = Array.isArray(
+    product.images
+  )
     ? product.images
-    : [product.image];
+        .map((image) =>
+          typeof image === "string"
+            ? image
+            : image?.url
+        )
+        .filter(Boolean)
+    : [];
+  const images = productImages.length
+    ? productImages
+    : product.image
+      ? [product.image]
+      : [];
 
   const [activeIndex, setActiveIndex] =
     useState(0);
@@ -481,57 +466,122 @@ function ProductGallery({
 function ProductInformation({
   product,
 }) {
-  const inStock = product.stock > 0;
+  const navigate = useNavigate();
+  const { user } = useAuth();
+  const {
+    addToCart,
+    getItemQuantity,
+    isBusy,
+    busyAction,
+    loading: cartLoading,
+    error: cartError,
+  } = useCart();
 
-  const colors = product.colors || [];
+  const productId = product._id;
+  const quantityInCart =
+    getItemQuantity(productId);
+  const productStock =
+    Number.isInteger(product.stock)
+      ? product.stock
+      : null;
+  const isOutOfStock =
+    productStock !== null
+      ? productStock <= 0
+      : product.isInStock === false ||
+        product.stockStatus === "out-of-stock";
+  const maxAddQuantity =
+    productStock !== null
+      ? Math.max(
+          0,
+          Math.min(productStock, 99) -
+            quantityInCart
+        )
+      : isOutOfStock
+        ? 0
+        : Math.max(0, 99 - quantityInCart);
+  const isAdding =
+    busyAction?.action === "add" &&
+    String(busyAction?.productId) ===
+      String(productId);
+  const inStock = !isOutOfStock;
+
+  const colors = Array.isArray(product.colors)
+    ? product.colors
+    : [];
 
   const [quantity, setQuantity] =
-    useState(inStock ? 1 : 0);
+    useState(1);
 
   const [selectedColor, setSelectedColor] =
     useState(colors[0]?.name || "");
 
+  const selectedQuantity =
+    maxAddQuantity > 0
+      ? Math.min(quantity, maxAddQuantity)
+      : 1;
+
   // Calculate product discount
 
   const hasDiscount =
-    product.originalPrice > product.price;
+    (product.effectivePrice ?? product.price) <
+    product.price;
 
   const discount = hasDiscount
     ? Math.round(
-        ((product.originalPrice - product.price) /
-          product.originalPrice) * 100
+        ((product.price -
+          (product.effectivePrice ??
+            product.price)) /
+          product.price) * 100
       )
     : 0;
 
-  // Calculate subtotal
+  async function handleAddToCart() {
+    if (!user) {
+      navigate("/login");
+      return;
+    }
 
-  const subtotal = product.price * quantity;
+    if (user.role !== "customer") {
+      toast.error("Please use a customer account.");
+      return;
+    }
 
-  // Temporary cart handler
+    if (
+      !/^[a-f\d]{24}$/i.test(
+        String(productId || "")
+      )
+    ) {
+      toast.error(
+        "This product is not available in the catalog."
+      );
+      return;
+    }
 
-  const handleAddToCart = () => {
-    if (!inStock) {
+    if (isOutOfStock) {
       toast.error("This product is out of stock.");
       return;
     }
 
     if (
-      quantity < 1 ||
-      quantity > product.stock
+      !Number.isInteger(selectedQuantity) ||
+      selectedQuantity < 1 ||
+      selectedQuantity > maxAddQuantity
     ) {
-      toast.error("Please select a valid quantity.");
+      toast.error(
+        "Please select an available quantity."
+      );
       return;
     }
 
-    if (colors.length > 0 && !selectedColor) {
-      toast.error("Please select a colour.");
-      return;
-    }
+    const success = await addToCart(
+      productId,
+      selectedQuantity
+    );
 
-    toast("Shopping cart will be available soon.", {
-      icon: "🛒",
-    });
-  };
+    if (success) {
+      setQuantity(1);
+    }
+  }
 
   // Temporary wishlist handler
 
@@ -551,7 +601,7 @@ function ProductInformation({
         <p className="mb-3 text-[11px]
           font-medium uppercase
           tracking-[0.25em] text-muted">
-          {product.category} Collection
+          {product.category?.name || "Furniture"} Collection
         </p>
 
         <h1 className="font-serif text-3xl
@@ -570,7 +620,9 @@ function ProductInformation({
         <span className="text-2xl
           font-semibold text-primary
           sm:text-3xl">
-          {formatCurrency(product.price)}
+          {formatCurrency(
+            product.effectivePrice ?? product.price
+          )}
         </span>
 
         {hasDiscount && (
@@ -578,7 +630,7 @@ function ProductInformation({
             <span className="text-base
               text-muted line-through">
               {formatCurrency(
-                product.originalPrice
+                product.price
               )}
             </span>
 
@@ -630,7 +682,7 @@ function ProductInformation({
         </span>
 
         <span className="text-xs text-muted">
-          SKU: {product.id.toUpperCase()}
+          SKU: {product.sku || product.id.toUpperCase()}
         </span>
 
       </div>
@@ -708,62 +760,180 @@ function ProductInformation({
 
       )}
 
-      {/* Quantity */}
+      <div className="mt-6 space-y-4">
+  {/* QUANTITY LABEL */}
 
-      <div className="space-y-3">
+  <div
+    className="flex flex-wrap
+      items-center justify-between gap-2"
+  >
+    <span
+      className="text-sm font-semibold
+        text-[#1D392F]"
+    >
+      Quantity
+    </span>
 
-        <h2 className="text-sm font-semibold
-          text-heading">
-          Quantity
-        </h2>
-
-        <QuantitySelector
-          quantity={quantity}
-          stock={product.stock}
-          onChange={setQuantity}
-        />
-
-      </div>
-
-      {/* Subtotal */}
-
-      <div className="flex items-center
-        justify-between rounded-xl
-        bg-soft-green px-5 py-4">
-
-        <span className="text-sm text-muted">
-          Subtotal
-        </span>
-
-        <span className="text-lg
-          font-semibold text-primary">
-          {formatCurrency(subtotal)}
-        </span>
-
-      </div>
-
-      {/* Add to Cart button */}
-
-      <button
-        type="button"
-        disabled={!inStock}
-        onClick={handleAddToCart}
-        className="flex w-full items-center
-          justify-center gap-3 rounded-xl
-          bg-primary px-6 py-4 text-sm
-          font-semibold text-white
-          transition-colors hover:bg-heading
-          disabled:cursor-not-allowed
-          disabled:opacity-50"
+    {quantityInCart > 0 && (
+      <span
+        className="inline-flex items-center
+          gap-1.5 text-xs font-medium
+          text-[#1F483A]"
       >
+        <CheckCircle2 size={15} />
 
-        <ShoppingBag size={20} />
+        {quantityInCart} already in cart
+      </span>
+    )}
+  </div>
 
-        {inStock
-          ? "Add to Cart"
-          : "Out of Stock"}
+  {/* QUANTITY SELECTOR */}
 
-      </button>
+  <div
+    className="inline-flex items-center
+      overflow-hidden rounded-xl
+      border border-[#DCDDD7] bg-white"
+  >
+    <button
+      type="button"
+      aria-label="Decrease quantity"
+      disabled={
+        selectedQuantity <= 1 ||
+        isBusy ||
+        cartLoading ||
+        maxAddQuantity === 0
+      }
+      onClick={() =>
+        setQuantity((previous) =>
+          Math.max(1, previous - 1)
+        )
+      }
+      className="flex h-12 w-12
+        items-center justify-center
+        hover:bg-[#E8EEE5]
+        disabled:cursor-not-allowed
+        disabled:opacity-40"
+    >
+      <Minus size={18} />
+    </button>
+
+    <span
+      className="flex h-12 min-w-14
+        items-center justify-center
+        border-x border-[#DCDDD7]
+        font-semibold text-[#1D392F]"
+    >
+      {selectedQuantity}
+    </span>
+
+    <button
+      type="button"
+      aria-label="Increase quantity"
+      disabled={
+        selectedQuantity >= maxAddQuantity ||
+        isBusy ||
+        cartLoading
+      }
+      onClick={() =>
+        setQuantity((previous) =>
+          Math.min(
+            maxAddQuantity,
+            previous + 1
+          )
+        )
+      }
+      className="flex h-12 w-12
+        items-center justify-center
+        hover:bg-[#E8EEE5]
+        disabled:cursor-not-allowed
+        disabled:opacity-40"
+    >
+      <Plus size={18} />
+    </button>
+  </div>
+
+  {/* STOCK INFORMATION */}
+
+  {isOutOfStock ? (
+    <p className="text-sm text-red-600">
+      This product is currently out of stock.
+    </p>
+  ) : productStock !== null ? (
+    <p className="text-sm text-[#737D76]">
+      {productStock} unit(s) available
+    </p>
+  ) : null}
+
+  {!isOutOfStock &&
+    maxAddQuantity === 0 &&
+    quantityInCart > 0 && (
+      <p
+        className="text-sm
+          text-amber-700"
+      >
+        You have reached the available
+        quantity for this product.
+      </p>
+    )}
+
+  {cartError && (
+    <p className="text-sm text-red-600">
+      {cartError}
+    </p>
+  )}
+
+  {/* ADD TO CART BUTTON */}
+
+  <button
+    type="button"
+    disabled={
+      isOutOfStock ||
+      maxAddQuantity === 0 ||
+      isBusy ||
+      cartLoading
+    }
+    onClick={handleAddToCart}
+    className="flex w-full items-center
+      justify-center gap-3 rounded-xl
+      bg-[#1F483A] px-6 py-4
+      font-semibold text-white
+      transition hover:bg-[#17382D]
+      disabled:cursor-not-allowed
+      disabled:bg-gray-300
+      disabled:text-gray-500"
+  >
+    {isAdding ? (
+      <LoaderCircle
+        size={20}
+        className="animate-spin"
+      />
+    ) : (
+      <ShoppingBag size={20} />
+    )}
+
+    {isAdding
+      ? "Adding to Cart..."
+      : isOutOfStock
+        ? "Out of Stock"
+        : maxAddQuantity === 0
+          ? "Maximum Quantity Reached"
+          : "Add to Cart"}
+  </button>
+
+  {quantityInCart > 0 && (
+    <button
+      type="button"
+      onClick={() => navigate("/cart")}
+      className="w-full rounded-xl
+        border border-[#1F483A]
+        px-6 py-3.5 font-semibold
+        text-[#1F483A]
+        hover:bg-[#E8EEE5]"
+    >
+      View Shopping Cart
+    </button>
+  )}
+</div>
 
       {/* Wishlist button */}
 
@@ -1089,13 +1259,15 @@ function ProductDetailsTabs({
     </section>
   );
 }
+
 function RelatedProducts({
   product,
+  products,
 }) {
-  const relatedProducts = shopProducts
+  const relatedProducts = products
     .filter(
       (item) =>
-        item.id !== product.id &&
+        item._id !== product._id &&
         item.categorySlug === product.categorySlug
     )
     .slice(0, 4);
