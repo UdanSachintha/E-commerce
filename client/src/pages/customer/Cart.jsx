@@ -6,6 +6,7 @@ import {
 
 import {
   Link,
+  useNavigate,
 } from "react-router-dom";
 
 import {
@@ -22,6 +23,11 @@ import {
   Package,
   ShieldCheck,
   X,
+   WifiOff,
+  Clock3,
+  TrendingUp,
+  TrendingDown,
+  CheckCircle2,
 } from "lucide-react";
 
 import useCart from "../../hooks/useCart";
@@ -538,10 +544,14 @@ function ConfirmationModal({
 function OrderSummary({
   cart,
   disabled,
+  checkoutEligible,
+  validating,
+  onCheckout,
 }) {
   const canCheckout =
-    cart.canCheckout &&
-    !disabled;
+    checkoutEligible &&
+    !disabled &&
+    !validating;
 
   return (
     <aside
@@ -675,36 +685,43 @@ function OrderSummary({
         </div>
       )}
 
-      {canCheckout ? (
-        <Link
-          to="/checkout"
-          className="mt-6 flex w-full
-            items-center justify-center
-            gap-2 rounded-xl bg-[#1F483A]
-            px-4 py-3.5 text-sm
-            font-semibold text-white
-            transition hover:bg-[#17382D]"
-        >
-          Proceed to Checkout
+      <button
+  type="button"
+  disabled={!canCheckout}
+  onClick={onCheckout}
+  className="mt-6 flex w-full
+    items-center justify-center
+    gap-2 rounded-xl bg-[#1F483A]
+    px-4 py-3.5 text-sm
+    font-semibold text-white
+    transition hover:bg-[#17382D]
+    disabled:cursor-not-allowed
+    disabled:bg-gray-200
+    disabled:text-gray-500"
+>
+  {validating ? (
+    <LoaderCircle
+      size={18}
+      className="animate-spin"
+    />
+  ) : (
+    <ArrowRight size={18} />
+  )}
 
-          <ArrowRight size={18} />
-        </Link>
-      ) : (
-        <button
-          type="button"
-          disabled
-          className="mt-6 flex w-full
-            cursor-not-allowed
-            items-center justify-center
-            gap-2 rounded-xl bg-gray-200
-            px-4 py-3.5 text-sm
-            font-semibold text-gray-500"
-        >
-          Proceed to Checkout
+  {validating
+    ? "Validating Cart..."
+    : "Proceed to Checkout"}
+</button>
 
-          <ArrowRight size={18} />
-        </button>
-      )}
+{!checkoutEligible && !validating && (
+  <p
+    className="mt-3 text-center
+      text-xs leading-5 text-amber-700"
+  >
+    Resolve all cart issues before
+    proceeding to checkout.
+  </p>
+)}
 
       <Link
         to="/products"
@@ -918,22 +935,279 @@ function CartError({
   );
 }
 
+function CartSyncStatus({
+  online,
+  syncing,
+  lastSyncedAt,
+  recoveryRequired,
+  onRefresh,
+}) {
+  return (
+    <div className="mb-5 space-y-3">
+      {!online && (
+        <div
+          role="alert"
+          className="flex items-start gap-3
+            rounded-xl border border-amber-200
+            bg-amber-50 p-4 text-amber-800"
+        >
+          <WifiOff
+            size={20}
+            className="shrink-0"
+          />
+
+          <div>
+            <p className="font-semibold">
+              You are offline
+            </p>
+
+            <p className="mt-1 text-sm">
+              Cart updates and checkout are
+              unavailable until you reconnect.
+            </p>
+          </div>
+        </div>
+      )}
+
+      {recoveryRequired && (
+        <div
+          role="alert"
+          className="rounded-xl border
+            border-amber-200 bg-amber-50
+            p-4 text-amber-800"
+        >
+          <p className="font-semibold">
+            Cart update requires verification
+          </p>
+
+          <p className="mt-1 text-sm">
+            Your previous request may have
+            succeeded. Refresh your cart
+            before repeating the operation.
+          </p>
+
+          <button
+            type="button"
+            disabled={!online || syncing}
+            onClick={() => onRefresh()}
+            className="mt-3 rounded-lg
+              border border-amber-300
+              bg-white px-4 py-2
+              text-sm font-medium
+              disabled:opacity-50"
+          >
+            Refresh Cart
+          </button>
+        </div>
+      )}
+
+      <div
+        className="flex flex-wrap
+          items-center justify-between gap-2
+          text-xs text-[#737D76]"
+      >
+        <div className="flex items-center gap-2">
+          {syncing ? (
+            <RefreshCw
+              size={14}
+              className="animate-spin"
+            />
+          ) : (
+            <Clock3 size={14} />
+          )}
+
+          {syncing
+            ? "Checking current prices and stock..."
+            : lastSyncedAt
+              ? `Last synchronized: ${new Date(
+                  lastSyncedAt
+                ).toLocaleTimeString("en-LK")}`
+              : "Waiting for synchronization"}
+        </div>
+
+        {online && (
+          <span
+            className="flex items-center
+              gap-1.5 text-green-700"
+          >
+            <span
+              className="h-2 w-2
+                rounded-full bg-green-500"
+            />
+
+            Connected
+          </span>
+        )}
+      </div>
+    </div>
+  );
+}
+
+function PriceChangeNotice({
+  changes,
+  reviewRequired,
+  disabled,
+  onAccept,
+}) {
+  if (
+    changes.length === 0 &&
+    !reviewRequired
+  ) {
+    return null;
+  }
+
+  return (
+    <section
+      role="alert"
+      className="mb-6 rounded-2xl
+        border border-amber-200
+        bg-amber-50 p-5"
+    >
+      <div className="flex items-start gap-3">
+        <AlertTriangle
+          size={22}
+          className="mt-0.5 shrink-0
+            text-amber-700"
+        />
+
+        <div className="min-w-0 flex-1">
+          <h2
+            className="font-semibold
+              text-amber-900"
+          >
+            Your shopping cart has changed
+          </h2>
+
+          <p
+            className="mt-1 text-sm
+              text-amber-800"
+          >
+            Review the current product prices
+            and quantities before checkout.
+          </p>
+
+          {changes.length > 0 && (
+            <div className="mt-4 space-y-3">
+              {changes.map((change) => (
+                <div
+                  key={change.productId}
+                  className="rounded-xl
+                    border border-amber-200
+                    bg-white p-4"
+                >
+                  <p
+                    className="font-medium
+                      text-[#1D392F]"
+                  >
+                    {change.name}
+                  </p>
+
+                  <div
+                    className="mt-2 flex
+                      flex-wrap items-center gap-3
+                      text-sm"
+                  >
+                    <span
+                      className="text-[#737D76]
+                        line-through"
+                    >
+                      {formatCurrency(
+                        change.previousPrice
+                      )}
+                    </span>
+
+                    <ArrowRight
+                      size={16}
+                      className="text-[#737D76]"
+                    />
+
+                    <span
+                      className="font-semibold
+                        text-[#1F483A]"
+                    >
+                      {formatCurrency(
+                        change.currentPrice
+                      )}
+                    </span>
+                  </div>
+
+                  <div
+                    className={`mt-2 flex
+                      items-center gap-2 text-xs ${
+                        change.difference > 0
+                          ? "text-red-600"
+                          : "text-green-700"
+                      }`}
+                  >
+                    {change.difference > 0 ? (
+                      <TrendingUp size={16} />
+                    ) : (
+                      <TrendingDown size={16} />
+                    )}
+
+                    {change.difference > 0
+                      ? "Price increased by "
+                      : "Price decreased by "}
+
+                    {formatCurrency(
+                      Math.abs(
+                        change.difference
+                      )
+                    )}
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
+
+          <button
+            type="button"
+            disabled={disabled}
+            onClick={onAccept}
+            className="mt-4 inline-flex
+              items-center gap-2 rounded-xl
+              bg-[#1F483A] px-5 py-3
+              text-sm font-semibold text-white
+              hover:bg-[#17382D]
+              disabled:opacity-50"
+          >
+            <CheckCircle2 size={17} />
+
+            Accept Updated Cart
+          </button>
+        </div>
+      </div>
+    </section>
+  );
+}
+
 // MAIN CART PAGE
 
 export default function Cart() {
-  const {
-    cart,
-    items,
-    totalItems,
-    loading,
-    error,
-    isBusy,
-    busyAction,
-    refreshCart,
-    updateQuantity,
-    removeFromCart,
-    clearCart,
-  } = useCart();
+  const navigate = useNavigate();
+
+const {
+  cart,
+  items,
+  totalItems,
+  loading,
+  syncing,
+  online,
+  error,
+  isBusy,
+  busyAction,
+  canCheckout,
+  priceChanges,
+  reviewRequired,
+  recoveryRequired,
+  lastSyncedAt,
+  refreshCart,
+  updateQuantity,
+  removeFromCart,
+  clearCart,
+  acceptCartChanges,
+  prepareCheckout,
+} = useCart();
 
   const [confirmation, setConfirmation] =
     useState(null);
@@ -946,10 +1220,11 @@ export default function Cart() {
   }, [refreshCart]);
 
   const disabled =
-    loading ||
-    isBusy ||
-    Boolean(error);
-
+  loading ||
+  isBusy ||
+  !online ||
+  recoveryRequired ||
+  Boolean(error);
   async function handleConfirm() {
     if (!confirmation || isBusy) {
       return;
@@ -966,6 +1241,26 @@ export default function Cart() {
       setConfirmation(null);
     }
   }
+
+  async function handleCheckout() {
+  if (!canCheckout) {
+    return;
+  }
+
+  const quotation = await prepareCheckout();
+
+  if (!quotation) {
+    return;
+  }
+
+  navigate("/checkout", {
+    state: {
+      checkoutToken: quotation.token,
+
+      expiresAt: quotation.expiresAt,
+    },
+  });
+}
 
   return (
     <main
@@ -1046,6 +1341,21 @@ export default function Cart() {
             Refresh
           </button>
         </div>
+
+        <CartSyncStatus
+  online={online}
+  syncing={syncing}
+  lastSyncedAt={lastSyncedAt}
+  recoveryRequired={recoveryRequired}
+  onRefresh={refreshCart}
+/>
+
+<PriceChangeNotice
+  changes={priceChanges}
+  reviewRequired={reviewRequired}
+  disabled={disabled || syncing}
+  onAccept={acceptCartChanges}
+/>
 
         {/* ERROR */}
 
@@ -1154,9 +1464,14 @@ export default function Cart() {
             {/* ORDER SUMMARY */}
 
             <OrderSummary
-              cart={cart}
-              disabled={disabled}
-            />
+  cart={cart}
+  disabled={disabled}
+  checkoutEligible={canCheckout}
+  validating={
+    busyAction?.action === "checkout"
+  }
+  onCheckout={handleCheckout}
+/>
           </div>
         ) : null}
       </div>

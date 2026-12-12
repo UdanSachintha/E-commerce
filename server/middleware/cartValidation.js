@@ -2,6 +2,7 @@ import {
   body,
   param,
 } from "express-validator";
+import mongoose from "mongoose";
 
 import {
   MAX_ITEM_QUANTITY,
@@ -107,6 +108,144 @@ export const validateUpdateCartItem = [
     .withMessage("Quantity is required.")
     .bail()
     .custom(quantityValidator),
+
+  validateRequest,
+];
+
+function allowCheckoutFields(allowedFields) {
+  return body().custom((value) => {
+    if (
+      !value ||
+      typeof value !== "object" ||
+      Array.isArray(value)
+    ) {
+      throw new Error(
+        "A valid JSON request body is required."
+      );
+    }
+
+    const invalidFields = Object.keys(value)
+      .filter(
+        (key) => !allowedFields.includes(key)
+      );
+
+    if (invalidFields.length > 0) {
+      throw new Error(
+        `Unsupported fields: ${invalidFields.join(", ")}`
+      );
+    }
+
+    return true;
+  });
+}
+
+export const validateCheckoutRequest = [
+  allowCheckoutFields(["expectedItems"]),
+
+  body("expectedItems")
+    .isArray({
+      min: 0,
+      max: 50,
+    })
+    .withMessage(
+      "Expected items must contain at most 50 products."
+    )
+    .bail()
+    .custom((items) => {
+      const productIds = new Set();
+
+      for (const item of items) {
+        if (
+          !item ||
+          typeof item !== "object" ||
+          Array.isArray(item)
+        ) {
+          throw new Error("Invalid cart item.");
+        }
+
+        const allowedFields = [
+          "productId",
+          "quantity",
+          "effectivePrice",
+        ];
+
+        if (
+          Object.keys(item).some(
+            (key) =>
+              !allowedFields.includes(key)
+          )
+        ) {
+          throw new Error(
+            "Unsupported cart item fields."
+          );
+        }
+
+        if (
+          typeof item.productId !== "string" ||
+          !mongoose.isObjectIdOrHexString(
+            item.productId
+          )
+        ) {
+          throw new Error("Invalid product ID.");
+        }
+
+        const normalizedId =
+          item.productId.toLowerCase();
+
+        if (productIds.has(normalizedId)) {
+          throw new Error(
+            "Duplicate product IDs are not allowed."
+          );
+        }
+
+        productIds.add(normalizedId);
+
+        if (
+          !Number.isInteger(item.quantity) ||
+          item.quantity < 1 ||
+          item.quantity > MAX_ITEM_QUANTITY
+        ) {
+          throw new Error(
+            `Quantity must be between 1 and ${MAX_ITEM_QUANTITY}.`
+          );
+        }
+
+        if (
+          item.effectivePrice !== null &&
+          (
+            typeof item.effectivePrice !==
+              "number" ||
+            !Number.isFinite(
+              item.effectivePrice
+            ) ||
+            item.effectivePrice < 0 ||
+            item.effectivePrice > 1000000000
+          )
+        ) {
+          throw new Error(
+            "Invalid expected product price."
+          );
+        }
+      }
+
+      return true;
+    }),
+
+  validateRequest,
+];
+
+export const validateCheckoutTokenRequest = [
+  allowCheckoutFields(["token"]),
+
+  body("token")
+    .isString()
+    .withMessage("Checkout token is required.")
+    .bail()
+    .isLength({
+      min: 20,
+      max: 4096,
+    })
+    .withMessage("Invalid checkout token."),
 
   validateRequest,
 ];

@@ -16,11 +16,19 @@ import {
   updateCartItem,
   removeCartItem,
   clearCart as clearCartRequest,
+  validateCartCheckout,
 } from "../services/cartApi";
 
 export const CartContext = createContext(null);
 
 const MAX_ITEM_QUANTITY = 99;
+
+const SYNC_INTERVAL = 15000;
+
+const CHANNEL_NAME = "velora-cart-sync";
+
+const STORAGE_EVENT_KEY =
+  "velora-cart-sync-event";
 
 const EMPTY_CART = {
   _id: null,
@@ -38,6 +46,38 @@ const EMPTY_CART = {
   updatedAt: null,
 };
 
+function extractCart(response) {
+  if (!Array.isArray(response?.cart?.items)) {
+    throw new Error("Invalid cart response.");
+  }
+
+  return response.cart;
+}
+
+function createPriceMap(cart) {
+  return new Map(
+    cart.items
+      .filter(
+        (item) =>
+          typeof item.effectivePrice === "number"
+      )
+      .map((item) => [
+        String(item.productId),
+        item.effectivePrice,
+      ])
+  );
+}
+
+function createExpectedItems(cart) {
+  return cart.items.map((item) => ({
+    productId: String(item.productId),
+
+    quantity: item.quantity,
+
+    effectivePrice: item.effectivePrice,
+  }));
+}
+
 function getErrorMessage(error, fallback) {
   return (
     error.response?.data?.message ||
@@ -45,117 +85,292 @@ function getErrorMessage(error, fallback) {
   );
 }
 
-function extractCart(response) {
-  if (
-    !response?.success ||
-    !Array.isArray(response.cart?.items)
-  ) {
-    throw new Error("Invalid cart response.");
-  }
-
-  return response.cart;
-}
-
 export function CartProvider({ children }) {
   const {
     user,
     loading: authLoading,
+    clearSession,
   } = useAuth();
 
   const customerId =
     user?.role === "customer"
-      ? user.id || user._id
+      ? String(user.id || user._id)
       : null;
 
   const [cart, setCart] = useState(EMPTY_CART);
 
-  const [cartOwner, setCartOwner] = useState(null);
+  const [cartOwner, setCartOwner] =
+    useState(null);
 
   const [loading, setLoading] = useState(false);
 
+  const [syncing, setSyncing] = useState(false);
+
   const [error, setError] = useState("");
 
-  const [busyAction, setBusyAction] = useState(null);
+  const [busyAction, setBusyAction] =
+    useState(null);
+
+  const [priceChanges, setPriceChanges] =
+    useState([]);
+
+  const [reviewRequired, setReviewRequired] =
+    useState(false);
+
+  const [recoveryRequired, setRecoveryRequired] =
+    useState(false);
+
+  const [lastSyncedAt, setLastSyncedAt] =
+    useState(null);
+
+  const [online, setOnline] = useState(
+    () => navigator.onLine
+  );
+
+  const cartRef = useRef(EMPTY_CART);
+
+  const ownerRef = useRef(null);
+
+  const generationRef = useRef(0);
 
   const operationRef = useRef(null);
 
   const requestRef = useRef(null);
 
-  const generationRef = useRef(0);
+  const channelRef = useRef(null);
 
-  const customerRef = useRef(null);
+  const acceptedPricesRef = useRef(new Map());
 
-  // LOAD CART FROM BACKEND
+  const priceChangesRef = useRef([]);
 
-  const refreshCart = useCallback(async () => {
-    if (!customerId) {
-      return false;
-    }
+  const reviewRef = useRef(false);
 
-    if (operationRef.current) {
-      return false;
-    }
+  const recoveryRef = useRef(false);
 
-    requestRef.current?.abort();
+  const initializedRef = useRef(false);
 
-    const controller = new AbortController();
+  const pendingSyncRef = useRef(false);
 
-    requestRef.current = controller;
+  // SESSION EXPIRATION
 
-    const generation = generationRef.current;
+  const handleSessionExpired = useCallback(() => {
+    setCart(EMPTY_CART);
 
-    setLoading(true);
+    cartRef.current = EMPTY_CART;
 
-    setError("");
+    setCartOwner(null);
 
-    try {
-      const response = await getCart(
-        controller.signal
-      );
+    setError(
+      "Your session has expired. Please sign in again."
+    );
 
-      if (
-        controller.signal.aborted ||
-        generation !== generationRef.current
-      ) {
-        return false;
+    clearSession?.();
+
+    toast.error(
+      "Your session has expired. Please sign in again."
+    );
+  }, [clearSession]);
+
+  // APPLY CURRENT SERVER CART
+
+  const applyCart = useCallback(
+    (nextCart) => {
+      const nextPrices = createPriceMap(nextCart);
+
+      if (!initializedRef.current) {
+        acceptedPricesRef.current = nextPrices;
+
+        initializedRef.current = true;
       }
 
-      setCart(extractCart(response));
+      const changes = [];
+
+      for (const item of nextCart.items) {
+        const id = String(item.productId);
+
+        const currentPrice =
+          item.effectivePrice;
+
+        if (typeof currentPrice !== "number") {
+          continue;
+        }
+
+        if (!acceptedPricesRef.current.has(id)) {
+          acceptedPricesRef.current.set(
+            id,
+            currentPrice
+          );
+
+          continue;
+        }
+
+        const previousPrice =
+          acceptedPricesRef.current.get(id);
+
+        if (previousPrice !== currentPrice) {
+          changes.push({
+            productId: id,
+
+            name: item.name,
+
+            previousPrice,
+
+            currentPrice,
+
+            difference:
+              currentPrice - previousPrice,
+          });
+        }
+      }
+
+      for (const id of acceptedPricesRef.current.keys()) {
+        if (!nextPrices.has(id)) {
+          acceptedPricesRef.current.delete(id);
+        }
+      }
+
+      priceChangesRef.current = changes;
+
+      setPriceChanges(changes);
+
+      cartRef.current = nextCart;
+
+      setCart(nextCart);
 
       setCartOwner(customerId);
 
-      return true;
-    } catch (error) {
-      if (
-        controller.signal.aborted ||
-        generation !== generationRef.current
-      ) {
-        return false;
-      }
-
-      setError(
-        getErrorMessage(
-          error,
-          "Unable to load your shopping cart."
-        )
+      setLastSyncedAt(
+        new Date().toISOString()
       );
+    },
+    [customerId]
+  );
 
-      return false;
-    } finally {
-      if (requestRef.current === controller) {
-        requestRef.current = null;
+  // NOTIFY OTHER TABS
 
-        setLoading(false);
+  const broadcastCartChange = useCallback(() => {
+    if (!customerId) {
+      return;
+    }
+
+    const message = {
+      type: "CART_UPDATED",
+
+      customerId,
+
+      timestamp: Date.now(),
+    };
+
+    if (channelRef.current) {
+      channelRef.current.postMessage(message);
+    } else {
+      try {
+        localStorage.setItem(
+          STORAGE_EVENT_KEY,
+
+          JSON.stringify(message)
+        );
+      } catch {
+        // Polling remains available.
       }
     }
   }, [customerId]);
 
-  // RESET CART WHEN AUTHENTICATED USER CHANGES
+  // REFRESH CART
+
+  const refreshCart = useCallback(
+    async ({ silent = false } = {}) => {
+      if (
+        !customerId ||
+        ownerRef.current !== customerId
+      ) {
+        return false;
+      }
+
+      if (operationRef.current) {
+        pendingSyncRef.current = true;
+
+        return false;
+      }
+
+      requestRef.current?.abort();
+
+      const controller = new AbortController();
+
+      const generation = generationRef.current;
+
+      requestRef.current = controller;
+
+      if (silent) {
+        setSyncing(true);
+      } else {
+        setLoading(true);
+      }
+
+      try {
+        const response = await getCart(
+          controller.signal
+        );
+
+        if (
+          controller.signal.aborted ||
+          generation !== generationRef.current
+        ) {
+          return false;
+        }
+
+        applyCart(extractCart(response));
+
+        setError("");
+
+        recoveryRef.current = false;
+
+        setRecoveryRequired(false);
+
+        return true;
+      } catch (error) {
+        if (
+          controller.signal.aborted ||
+          generation !== generationRef.current
+        ) {
+          return false;
+        }
+
+        if (error.response?.status === 401) {
+          handleSessionExpired();
+        } else {
+          setError(
+            getErrorMessage(
+              error,
+              "Unable to synchronize your shopping cart."
+            )
+          );
+        }
+
+        return false;
+      } finally {
+        if (requestRef.current === controller) {
+          requestRef.current = null;
+
+          setLoading(false);
+
+          setSyncing(false);
+        }
+      }
+    },
+    [
+      customerId,
+      applyCart,
+      handleSessionExpired,
+    ]
+  );
+
+  // RESET ON AUTHENTICATION CHANGE
 
   useEffect(() => {
     generationRef.current += 1;
 
-    customerRef.current = customerId;
+    ownerRef.current = customerId;
 
     requestRef.current?.abort();
 
@@ -163,15 +378,39 @@ export function CartProvider({ children }) {
 
     operationRef.current = null;
 
+    pendingSyncRef.current = false;
+
+    initializedRef.current = false;
+
+    acceptedPricesRef.current = new Map();
+
+    priceChangesRef.current = [];
+
+    reviewRef.current = false;
+
+    recoveryRef.current = false;
+
+    cartRef.current = EMPTY_CART;
+
     setCart(EMPTY_CART);
 
     setCartOwner(null);
+
+    setPriceChanges([]);
+
+    setReviewRequired(false);
+
+    setRecoveryRequired(false);
+
+    setLastSyncedAt(null);
 
     setError("");
 
     setBusyAction(null);
 
     setLoading(false);
+
+    setSyncing(false);
 
     if (!authLoading && customerId) {
       refreshCart();
@@ -180,7 +419,7 @@ export function CartProvider({ children }) {
     return () => {
       generationRef.current += 1;
 
-      customerRef.current = null;
+      ownerRef.current = null;
 
       requestRef.current?.abort();
 
@@ -194,31 +433,53 @@ export function CartProvider({ children }) {
     refreshCart,
   ]);
 
-  // REFRESH CART WHEN CUSTOMER RETURNS TO TAB
+  // LIVE STOCK AND PRICE POLLING
 
   useEffect(() => {
     if (!customerId || authLoading) {
       return;
     }
 
-    function handleFocus() {
+    function synchronize() {
       if (
-        !operationRef.current &&
-        !requestRef.current
+        document.visibilityState !== "visible" ||
+        !navigator.onLine ||
+        requestRef.current
       ) {
-        refreshCart();
+        return;
       }
+
+      refreshCart({
+        silent: true,
+      });
     }
+
+    const interval = window.setInterval(
+      synchronize,
+      SYNC_INTERVAL
+    );
 
     window.addEventListener(
       "focus",
-      handleFocus
+      synchronize
+    );
+
+    document.addEventListener(
+      "visibilitychange",
+      synchronize
     );
 
     return () => {
+      window.clearInterval(interval);
+
       window.removeEventListener(
         "focus",
-        handleFocus
+        synchronize
+      );
+
+      document.removeEventListener(
+        "visibilitychange",
+        synchronize
       );
     };
   }, [
@@ -227,7 +488,134 @@ export function CartProvider({ children }) {
     refreshCart,
   ]);
 
-  // CENTRAL CART MUTATION HANDLER
+  // ONLINE AND OFFLINE RECOVERY
+
+  useEffect(() => {
+    function handleOffline() {
+      setOnline(false);
+    }
+
+    function handleOnline() {
+      setOnline(true);
+
+      if (customerId) {
+        refreshCart({
+          silent: true,
+        });
+      }
+    }
+
+    window.addEventListener(
+      "offline",
+      handleOffline
+    );
+
+    window.addEventListener(
+      "online",
+      handleOnline
+    );
+
+    return () => {
+      window.removeEventListener(
+        "offline",
+        handleOffline
+      );
+
+      window.removeEventListener(
+        "online",
+        handleOnline
+      );
+    };
+  }, [customerId, refreshCart]);
+
+  // CROSS-TAB SYNCHRONIZATION
+
+  useEffect(() => {
+    if (!customerId) {
+      return;
+    }
+
+    function handleMessage(message) {
+      if (
+        message?.type !== "CART_UPDATED" ||
+        message.customerId !== customerId
+      ) {
+        return;
+      }
+
+      refreshCart({
+        silent: true,
+      });
+    }
+
+    let channel = null;
+
+    if ("BroadcastChannel" in window) {
+      try {
+        channel = new BroadcastChannel(
+          CHANNEL_NAME
+        );
+
+        channelRef.current = channel;
+
+        channel.onmessage = (event) => {
+          handleMessage(event.data);
+        };
+      } catch {
+        channelRef.current = null;
+      }
+    }
+
+    function handleStorage(event) {
+      if (
+        event.key !== STORAGE_EVENT_KEY ||
+        !event.newValue
+      ) {
+        return;
+      }
+
+      try {
+        handleMessage(
+          JSON.parse(event.newValue)
+        );
+      } catch {
+        // Ignore invalid storage messages.
+      }
+    }
+
+    window.addEventListener(
+      "storage",
+      handleStorage
+    );
+
+    return () => {
+      channel?.close();
+
+      channelRef.current = null;
+
+      window.removeEventListener(
+        "storage",
+        handleStorage
+      );
+    };
+  }, [customerId, refreshCart]);
+
+  // ACCEPT UPDATED PRICES AND CART CONTENT
+
+  const acceptCartChanges = useCallback(() => {
+    acceptedPricesRef.current =
+      createPriceMap(cartRef.current);
+
+    priceChangesRef.current = [];
+
+    reviewRef.current = false;
+
+    setPriceChanges([]);
+
+    setReviewRequired(false);
+  }, []);
+
+  // CENTRAL MUTATION HANDLER
 
   const performAction = useCallback(
     async (
@@ -237,9 +625,9 @@ export function CartProvider({ children }) {
       successMessage
     ) => {
       if (
-        authLoading ||
         !customerId ||
-        customerRef.current !== customerId
+        authLoading ||
+        ownerRef.current !== customerId
       ) {
         toast.error(
           "Please sign in as a customer."
@@ -248,7 +636,18 @@ export function CartProvider({ children }) {
         return false;
       }
 
-      if (operationRef.current) {
+      if (
+        operationRef.current ||
+        recoveryRef.current
+      ) {
+        return false;
+      }
+
+      if (!navigator.onLine) {
+        toast.error(
+          "You are offline. Reconnect to update your cart."
+        );
+
         return false;
       }
 
@@ -261,18 +660,15 @@ export function CartProvider({ children }) {
 
       operationRef.current = operation;
 
-      // Prevent an older GET response from
-      // overwriting a newer mutation response.
-
       requestRef.current?.abort();
 
       requestRef.current = null;
 
       setLoading(false);
 
-      setBusyAction(operation);
+      setSyncing(false);
 
-      setError("");
+      setBusyAction(operation);
 
       let shouldRefresh = false;
 
@@ -285,9 +681,17 @@ export function CartProvider({ children }) {
           return false;
         }
 
-        setCart(extractCart(response));
+        if (!response.success) {
+          throw new Error(
+            "Cart update could not be confirmed."
+          );
+        }
 
-        setCartOwner(customerId);
+        applyCart(extractCart(response));
+
+        setError("");
+
+        broadcastCartChange();
 
         toast.success(
           response.message || successMessage
@@ -303,47 +707,36 @@ export function CartProvider({ children }) {
 
         const status = error.response?.status;
 
-        const message = getErrorMessage(
-          error,
-          "Unable to update your shopping cart."
-        );
-
         if (status === 401) {
-          setCart(EMPTY_CART);
+          handleSessionExpired();
 
-          setCartOwner(null);
+          return false;
+        }
 
-          setError(
-            "Your session has expired. Please sign in again."
-          );
+        if (
+          !status ||
+          status >= 500
+        ) {
+          recoveryRef.current = true;
+
+          setRecoveryRequired(true);
+
+          shouldRefresh = true;
 
           toast.error(
-            "Your session has expired. Please sign in again."
+            "The update could not be confirmed. Review your cart before trying again."
           );
-        } else if (status === 403) {
-          setCart(EMPTY_CART);
-
-          setCartOwner(null);
-
-          setError(
-            "You do not have permission to access this cart."
-          );
-
-          toast.error(message);
         } else {
           shouldRefresh =
-            !status ||
             status === 404 ||
-            status === 409 ||
-            status >= 500;
+            status === 409;
 
-          if (!status || status >= 500) {
-            toast.error(
-              "The update could not be confirmed. Check your cart before trying again."
-            );
-          } else {
-            toast.error(message);
-          }
+          toast.error(
+            getErrorMessage(
+              error,
+              "Unable to update your cart."
+            )
+          );
         }
 
         return false;
@@ -356,8 +749,15 @@ export function CartProvider({ children }) {
 
           setBusyAction(null);
 
-          if (shouldRefresh) {
-            await refreshCart();
+          if (
+            shouldRefresh ||
+            pendingSyncRef.current
+          ) {
+            pendingSyncRef.current = false;
+
+            await refreshCart({
+              silent: true,
+            });
           }
         }
       }
@@ -365,6 +765,9 @@ export function CartProvider({ children }) {
     [
       customerId,
       authLoading,
+      applyCart,
+      broadcastCartChange,
+      handleSessionExpired,
       refreshCart,
     ]
   );
@@ -380,7 +783,7 @@ export function CartProvider({ children }) {
         quantity > MAX_ITEM_QUANTITY
       ) {
         toast.error(
-          "Please select a valid product and quantity."
+          "Quantity must be between 1 and 99."
         );
 
         return false;
@@ -389,7 +792,13 @@ export function CartProvider({ children }) {
       return performAction(
         "add",
         productId,
-        () => addCartItem(productId, quantity),
+
+        () =>
+          addCartItem(
+            productId,
+            quantity
+          ),
+
         "Product added to cart."
       );
     },
@@ -413,42 +822,223 @@ export function CartProvider({ children }) {
         return false;
       }
 
+      const item = cartRef.current.items.find(
+        (item) =>
+          String(item.productId) ===
+          String(productId)
+      );
+
+      if (
+        item &&
+        Number.isInteger(item.maxQuantity) &&
+        quantity > item.maxQuantity
+      ) {
+        toast.error(
+          `Only ${item.maxQuantity} unit(s) are available.`
+        );
+
+        refreshCart({
+          silent: true,
+        });
+
+        return false;
+      }
+
       return performAction(
         "update",
         productId,
-        () => updateCartItem(productId, quantity),
+
+        () =>
+          updateCartItem(
+            productId,
+            quantity
+          ),
+
         "Cart quantity updated."
       );
     },
-    [performAction]
+    [performAction, refreshCart]
   );
 
   // REMOVE PRODUCT
 
   const removeFromCart = useCallback(
-    async (productId) => {
-      return performAction(
+    (productId) =>
+      performAction(
         "remove",
         productId,
-        () => removeCartItem(productId),
+
+        () =>
+          removeCartItem(productId),
+
         "Product removed from cart."
-      );
-    },
+      ),
+
     [performAction]
   );
 
   // CLEAR CART
 
-  const clearCart = useCallback(async () => {
-    return performAction(
-      "clear",
-      null,
-      clearCartRequest,
-      "Shopping cart cleared."
-    );
-  }, [performAction]);
+  const clearCart = useCallback(
+    () =>
+      performAction(
+        "clear",
+        null,
 
-  // Prevent displaying a previous customer's cart.
+        clearCartRequest,
+
+        "Shopping cart cleared."
+      ),
+
+    [performAction]
+  );
+
+  // VALIDATE BEFORE CHECKOUT
+
+  const prepareCheckout = useCallback(
+    async () => {
+      if (
+        !customerId ||
+        ownerRef.current !== customerId ||
+        operationRef.current ||
+        recoveryRef.current ||
+        !navigator.onLine
+      ) {
+        return null;
+      }
+
+      if (
+        priceChangesRef.current.length > 0 ||
+        reviewRef.current
+      ) {
+        toast.error(
+          "Review and accept your cart changes first."
+        );
+
+        return null;
+      }
+
+      const expectedItems =
+        createExpectedItems(
+          cartRef.current
+        );
+
+      const operation = {
+        action: "checkout",
+        productId: null,
+      };
+
+      const generation = generationRef.current;
+
+      operationRef.current = operation;
+
+      requestRef.current?.abort();
+
+      requestRef.current = null;
+
+      setLoading(false);
+
+      setSyncing(false);
+
+      setBusyAction(operation);
+
+      try {
+        const response =
+          await validateCartCheckout(
+            expectedItems
+          );
+
+        if (
+          generation !== generationRef.current
+        ) {
+          return null;
+        }
+
+        applyCart(extractCart(response));
+
+        if (
+          !response.success ||
+          !response.checkout?.eligible ||
+          !response.checkout?.token
+        ) {
+          throw new Error(
+            "Checkout validation failed."
+          );
+        }
+
+        if (
+          priceChangesRef.current.length > 0
+        ) {
+          return null;
+        }
+
+        setError("");
+
+        return response.checkout;
+      } catch (error) {
+        if (
+          generation !== generationRef.current
+        ) {
+          return null;
+        }
+
+        const status = error.response?.status;
+
+        const data = error.response?.data;
+
+        if (status === 401) {
+          handleSessionExpired();
+
+          return null;
+        }
+
+        if (
+          status === 409 &&
+          Array.isArray(data?.cart?.items)
+        ) {
+          applyCart(data.cart);
+
+          if (data.changes?.hasChanges) {
+            reviewRef.current = true;
+
+            setReviewRequired(true);
+          }
+        }
+
+        toast.error(
+          getErrorMessage(
+            error,
+            "Unable to validate checkout."
+          )
+        );
+
+        return null;
+      } finally {
+        if (
+          generation === generationRef.current &&
+          operationRef.current === operation
+        ) {
+          operationRef.current = null;
+
+          setBusyAction(null);
+
+          if (pendingSyncRef.current) {
+            pendingSyncRef.current = false;
+
+            refreshCart({
+              silent: true,
+            });
+          }
+        }
+      }
+    },
+    [
+      customerId,
+      applyCart,
+      handleSessionExpired,
+      refreshCart,
+    ]
+  );
 
   const visibleCart =
     customerId &&
@@ -456,28 +1046,43 @@ export function CartProvider({ children }) {
       ? cart
       : EMPTY_CART;
 
-  // FIND PRODUCT QUANTITY IN CART
-
   const getItemQuantity = useCallback(
-    (productId) => {
-      const item = visibleCart.items.find(
+    (productId) =>
+      visibleCart.items.find(
         (item) =>
           String(item.productId) ===
           String(productId)
-      );
+      )?.quantity || 0,
 
-      return item?.quantity || 0;
-    },
     [visibleCart.items]
   );
-
-  // CHECK IF PRODUCT IS ALREADY IN CART
 
   const isInCart = useCallback(
     (productId) =>
       getItemQuantity(productId) > 0,
+
     [getItemQuantity]
   );
+
+  const isLoading =
+    authLoading ||
+    loading ||
+    Boolean(
+      customerId &&
+      cartOwner !== customerId &&
+      !error &&
+      !busyAction
+    );
+
+  const canCheckout =
+    visibleCart.canCheckout &&
+    priceChanges.length === 0 &&
+    !reviewRequired &&
+    !recoveryRequired &&
+    !error &&
+    online &&
+    !isLoading &&
+    !busyAction;
 
   const value = {
     cart: visibleCart,
@@ -494,23 +1099,30 @@ export function CartProvider({ children }) {
 
     isEmpty: visibleCart.isEmpty,
 
-    canCheckout: visibleCart.canCheckout,
+    canCheckout,
 
-    loading:
-      authLoading ||
-      loading ||
-      Boolean(
-        customerId &&
-        cartOwner !== customerId &&
-        !error &&
-        !busyAction
-      ),
+    loading: isLoading,
+
+    syncing,
+
+    online,
 
     error,
 
     busyAction,
 
     isBusy: Boolean(busyAction),
+
+    priceChanges:
+      cartOwner === customerId
+        ? priceChanges
+        : [],
+
+    reviewRequired,
+
+    recoveryRequired,
+
+    lastSyncedAt,
 
     refreshCart,
 
@@ -525,6 +1137,10 @@ export function CartProvider({ children }) {
     getItemQuantity,
 
     isInCart,
+
+    acceptCartChanges,
+
+    prepareCheckout,
   };
 
   return (
