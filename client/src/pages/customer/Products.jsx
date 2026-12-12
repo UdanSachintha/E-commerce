@@ -23,9 +23,6 @@ import useProductFilters from
 import filterProducts from
   "../../utils/filterProducts";
 
-import { shopProducts } from
-  "../../data/shopProducts";
-
 import { categories } from
   "../../data/categories";
 
@@ -39,9 +36,15 @@ import {
 import formatCurrency from "../../utils/formatCurrency";
 
 import ShopProductCard from "../../components/common/ShopProductCard";
+import usePublicProducts from "../../hooks/usePublicProducts";
 
 export default function Products() {
   const reduceMotion = useReducedMotion();
+  const {
+    products,
+    loading,
+    error,
+  } = usePublicProducts();
 
   const [showMobileFilters, setShowMobileFilters] =
     useState(false);
@@ -58,8 +61,8 @@ export default function Products() {
   // Filter and sort the product data
 
   const filteredProducts = useMemo(
-    () => filterProducts(shopProducts, filters),
-    [filters]
+    () => filterProducts(products, filters),
+    [products, filters]
   );
 
   const filterProps = {
@@ -216,7 +219,7 @@ export default function Products() {
                 {filteredProducts.length}
               </span>
 
-              {" "}of {shopProducts.length} products
+              {" "}of {products.length} products
 
             </div>
 
@@ -311,7 +314,25 @@ export default function Products() {
 
           {/* Product results */}
 
-          {filteredProducts.length > 0 ? (
+          {error ? (
+            <p
+              role="alert"
+              className="rounded-xl border
+                border-red-200 bg-red-50
+                p-5 text-sm text-red-700"
+            >
+              {error}
+            </p>
+          ) : loading ? (
+            <p
+              role="status"
+              className="rounded-xl border
+                border-border bg-white
+                p-8 text-center text-sm text-muted"
+            >
+              Loading products...
+            </p>
+          ) : filteredProducts.length > 0 ? (
 
             <ProductGrid
               products={filteredProducts}
