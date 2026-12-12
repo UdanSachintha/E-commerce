@@ -267,6 +267,16 @@ orderSchema.index({
   createdAt: -1,
 });
 
+orderSchema.index({
+  status: 1,
+  paymentStatus: 1,
+  deliveredAt: 1,
+});
+
+orderSchema.index({
+  createdAt: -1,
+});
+
 export default mongoose.model(
   "Order",
   orderSchema

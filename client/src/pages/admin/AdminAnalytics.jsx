@@ -1,209 +1,442 @@
-
-import { useState } from "react";
-
-import {
-  ChartNoAxesCombined,
-  Info,
-} from "lucide-react";
-
-import DashboardPeriodFilter from
-  "../../components/admin/DashboardPeriodFilter";
-
-
-import AnalyticsOverview from
-  "../../components/admin/AnalyticsCharts";
-
-import { dashboardData } from
-  "../../data/adminDashboardData";
-
 import {
   Wallet,
   ShoppingBag,
-  Calculator,
-  CircleCheck,
+  Package,
+  TrendingUp,
+  Download,
 } from "lucide-react";
 
-import StatCard from "../../components/admin/StatCard";
+import toast from "react-hot-toast";
 
-import formatCurrency from "../../utils/formatCurrency";
+import useAnalytics from "../../hooks/useAnalytics";
 
-export default function AdminAnalytics() {
-  const [period, setPeriod] =
-    useState("30");
+import {
+  getSalesAnalytics,
+} from "../../services/analyticsApi";
 
-  const selectedData =
-    dashboardData[period] ||
-    dashboardData["30"];
+import {
+  AnalyticsHeader,
+  AnalyticsState,
+  StatCard,
+  ChartPanel,
+  RevenueChart,
+  OrdersChart,
+  BreakdownChart,
+  CustomerGrowthChart,
+  BestSellingTable,
+  EmptyState,
+  downloadCSV,
+  money,
+  number,
+  buttonClass,
+  panelClass,
+} from "../../components/admin/AnalyticsUI";
 
+function CategorySales({ categories = [] }) {
   return (
-    <div className="w-full
-      min-w-0 space-y-8">
+    <ChartPanel
+      title="Sales by Category"
+      description="Gross item sales grouped by current product category"
+    >
+      {!categories.length ? (
+        <EmptyState message="No category sales available." />
+      ) : (
+        <div className="max-h-96 space-y-5 overflow-y-auto">
+          {categories.map((category) => (
+            <div key={category._id}>
+              <div className="mb-2 flex flex-wrap items-center justify-between gap-2 text-sm">
+                <span className="font-medium">
+                  {category.name}
+                </span>
 
-      {/* Page heading */}
+                <span className="text-gray-600">
+                  {money(category.revenue)}
+                </span>
+              </div>
 
-      <section className="flex
-        flex-col gap-5
-        sm:flex-row sm:items-end
-        sm:justify-between">
+              <div className="h-3 overflow-hidden rounded-full bg-[#E8EEE5]">
+                <div
+                  className="h-full rounded-full bg-[#1F483A]"
+                  style={{
+                    width: `${category.percentage}%`,
+                  }}
+                />
+              </div>
 
-        <div>
+              <div className="mt-1 flex justify-between text-xs text-gray-500">
+                <span>
+                  {category.unitsSold} units sold
+                </span>
 
-          <div className="flex
-            items-center gap-2
-            text-xs font-semibold
-            uppercase tracking-[0.2em]
-            text-primary">
-
-            <ChartNoAxesCombined size={16} />
-
-            Business Insights
-
-          </div>
-
-          <h1 className="mt-3
-            text-3xl font-bold
-            tracking-tight text-heading
-            sm:text-4xl">
-
-            Sales Analytics
-
-          </h1>
-
-          <p className="mt-3
-            max-w-2xl text-sm
-            leading-6 text-muted">
-
-            Monitor your revenue,
-            understand customer purchasing
-            trends and evaluate your
-            store performance.
-
-          </p>
-
+                <span>
+                  {category.percentage}%
+                </span>
+              </div>
+            </div>
+          ))}
         </div>
-
-        <DashboardPeriodFilter
-          value={period}
-          onChange={setPeriod}
-        />
-
-      </section>
-
-      {/* Demo data notice */}
-
-      <div className="flex items-start
-        gap-3 rounded-xl
-        border border-[#E2E7E2]
-        bg-white px-4 py-3">
-
-        <Info
-          size={18}
-          className="shrink-0 text-primary"
-        />
-
-        <p className="text-xs
-          leading-5 text-muted">
-
-          Analytics currently display
-          demonstration data. Live reports
-          will be available after
-          backend integration.
-
-        </p>
-
-      </div>
-
-      {/* Analytics statistics */}
-
-      <AnalyticsSummary
-        data={selectedData}
-      />
-
-      {/* Interactive charts */}
-
-      <AnalyticsOverview
-        period={period}
-      />
-
-    </div>
+      )}
+    </ChartPanel>
   );
 }
 
-const numberFormatter =
-  new Intl.NumberFormat("en-LK");
+function PaymentMethods({ payments = [] }) {
+  return (
+    <ChartPanel
+      title="Payment Methods"
+      description="Payment distribution for completed sales"
+    >
+      <BreakdownChart
+        data={payments}
+        nameKey="method"
+        dataKey="count"
+      />
 
-function AnalyticsSummary({
-  data,
-}) {
-  const averageOrderValue =
-    data.orders.value > 0
-      ? data.revenue.value /
-        data.orders.value
-      : 0;
+      <div className="space-y-3 border-t pt-4">
+        {payments.map((payment) => (
+          <div
+            key={payment.method}
+            className="flex flex-wrap items-center justify-between gap-2 text-sm"
+          >
+            <span className="capitalize text-gray-600">
+              {payment.method.replaceAll("-", " ")}
+            </span>
 
-  const completionRate =
-    data.orders.value > 0
-      ? (
-          (data.completedOrders /
-            data.orders.value) *
-          100
-        ).toFixed(1)
-      : "0.0";
+            <span className="font-medium">
+              {money(payment.revenue)}
+            </span>
+          </div>
+        ))}
+      </div>
+    </ChartPanel>
+  );
+}
 
-  const summary = [
+function RevenueBreakdown({ summary }) {
+  const rows = [
     {
-      title: "Total Revenue",
-      value: formatCurrency(
-        data.revenue.value
-      ),
-      icon: Wallet,
-      growth: data.revenue.growth,
+      label: "Gross Item Sales",
+      value: summary.subtotal,
     },
-
     {
-      title: "Total Orders",
-      value: numberFormatter.format(
-        data.orders.value
-      ),
-      icon: ShoppingBag,
-      growth: data.orders.growth,
-      path: "/admin/orders",
+      label: "Delivery Charges",
+      value: summary.deliveryCharges,
     },
-
     {
-      title: "Average Order Value",
-      value: formatCurrency(
-        averageOrderValue
-      ),
-      icon: Calculator,
-      description: "Revenue per placed order",
-    },
-
-    {
-      title: "Completed Orders",
-      value: numberFormatter.format(
-        data.completedOrders
-      ),
-      icon: CircleCheck,
-      description:
-        `${completionRate}% completion rate`,
-      path: "/admin/orders",
+      label: "Discounts",
+      value: -summary.discounts,
     },
   ];
 
   return (
-    <div className="grid grid-cols-1
-      gap-4 sm:grid-cols-2
-      xl:grid-cols-4">
+    <section className={panelClass}>
+      <h2 className="font-semibold text-[#1D392F]">
+        Revenue Breakdown
+      </h2>
 
-      {summary.map((item, index) => (
-        <StatCard
-          key={item.title}
-          {...item}
-          index={index}
-        />
-      ))}
+      <div className="mt-5 space-y-4">
+        {rows.map((row) => (
+          <div
+            key={row.label}
+            className="flex flex-wrap justify-between gap-2 text-sm"
+          >
+            <span className="text-gray-600">
+              {row.label}
+            </span>
 
+            <span className="font-medium">
+              {money(row.value)}
+            </span>
+          </div>
+        ))}
+
+        <div className="flex flex-wrap justify-between gap-3 border-t pt-4 font-semibold text-[#1F483A]">
+          <span>Total Revenue</span>
+
+          <span>{money(summary.revenue)}</span>
+        </div>
+      </div>
+
+      <p className="mt-4 text-xs leading-relaxed text-gray-500">
+        Revenue includes paid and delivered orders.
+        It is not net profit and does not deduct
+        product costs or operating expenses.
+      </p>
+    </section>
+  );
+}
+
+export default function AdminAnalytics() {
+  const query = useAnalytics(getSalesAnalytics);
+
+  const data = query.data;
+
+  function exportReport() {
+    if (!data || query.loading || query.error) {
+      return;
+    }
+
+    const rows = [
+      ["VELORA Sales Analytics Report"],
+
+      ["Currency", "LKR"],
+
+      ["Timezone", "Asia/Colombo"],
+
+      ["Period", `${data.period.days} days`],
+
+      ["Start", data.period.start],
+
+      ["End", data.period.end],
+
+      [],
+
+      ["SALES SUMMARY"],
+
+      ["Metric", "Value"],
+
+      ["Revenue", data.summary.revenue],
+
+      ["Gross Item Sales", data.summary.subtotal],
+
+      [
+        "Delivery Charges",
+        data.summary.deliveryCharges,
+      ],
+
+      ["Discounts", data.summary.discounts],
+
+      [
+        "Completed Orders",
+        data.summary.completedOrders,
+      ],
+
+      [
+        "Products Sold",
+        data.summary.productsSold,
+      ],
+
+      [
+        "Average Order Value",
+        data.summary.averageOrderValue,
+      ],
+
+      [],
+
+      ["DAILY SALES"],
+
+      ["Date", "Revenue", "Completed Sales"],
+
+      ...data.revenueTrend.map((item) => [
+        item.date,
+        item.revenue,
+        item.orders,
+      ]),
+
+      [],
+
+      ["CATEGORY SALES"],
+
+      [
+        "Category",
+        "Units Sold",
+        "Gross Item Sales",
+        "Percentage",
+      ],
+
+      ...data.categorySales.map((item) => [
+        item.name,
+        item.unitsSold,
+        item.revenue,
+        item.percentage,
+      ]),
+
+      [],
+
+      ["BEST SELLING PRODUCTS"],
+
+      [
+        "Product",
+        "SKU",
+        "Units Sold",
+        "Gross Item Sales",
+      ],
+
+      ...data.bestSellingProducts.map((item) => [
+        item.name,
+        item.sku,
+        item.unitsSold,
+        item.revenue,
+      ]),
+
+      [],
+
+      ["PAYMENT METHODS"],
+
+      ["Method", "Orders", "Revenue"],
+
+      ...data.paymentBreakdown.map((item) => [
+        item.method,
+        item.count,
+        item.revenue,
+      ]),
+
+      [],
+
+      ["CUSTOMER GROWTH"],
+
+      ["Date", "New Customers"],
+
+      ...data.customerGrowth.map((item) => [
+        item.date,
+        item.customers,
+      ]),
+
+      [],
+
+      ["ORDER STATUS"],
+
+      ["Status", "Count"],
+
+      ...data.orderBreakdown.map((item) => [
+        item.status,
+        item.count,
+      ]),
+    ];
+
+    downloadCSV(
+      `velora-sales-report-${data.period.days}-days.csv`,
+      rows
+    );
+
+    toast.success("Sales report exported successfully.");
+  }
+
+  return (
+    <div>
+      <AnalyticsHeader
+        title="Sales Analytics"
+        description="Analyze revenue, sales trends and business performance."
+        query={query}
+      >
+        <button
+          type="button"
+          disabled={
+            query.loading ||
+            !!query.error ||
+            !data
+          }
+          onClick={exportReport}
+          className={buttonClass}
+        >
+          <Download size={17} />
+          Export Report
+        </button>
+      </AnalyticsHeader>
+
+      <AnalyticsState query={query} />
+
+      {!query.loading &&
+        !query.error &&
+        data && (
+          <div className="space-y-6">
+            <div className="grid grid-cols-2 gap-4 xl:grid-cols-4">
+              <StatCard
+                label="Total Revenue"
+                value={money(data.summary.revenue)}
+                change={data.summary.revenueChange}
+                icon={Wallet}
+              />
+
+              <StatCard
+                label="Completed Sales"
+                value={number(data.summary.completedOrders)}
+                change={data.summary.ordersChange}
+                icon={ShoppingBag}
+              />
+
+              <StatCard
+                label="Average Order Value"
+                value={money(data.summary.averageOrderValue)}
+                change={
+                  data.summary.averageOrderValueChange
+                }
+                icon={TrendingUp}
+              />
+
+              <StatCard
+                label="Products Sold"
+                value={number(data.summary.productsSold)}
+                change={data.summary.productsSoldChange}
+                icon={Package}
+              />
+            </div>
+
+            <div className="grid gap-6 xl:grid-cols-2">
+              <ChartPanel
+                title="Revenue Trend"
+                description="Daily completed sales revenue"
+              >
+                <RevenueChart
+                  data={data.revenueTrend}
+                />
+              </ChartPanel>
+
+              <ChartPanel
+                title="Completed Sales Trend"
+                description="Paid and delivered orders by day"
+              >
+                <OrdersChart
+                  data={data.revenueTrend}
+                />
+              </ChartPanel>
+            </div>
+
+            <div className="grid gap-6 xl:grid-cols-2">
+              <CategorySales
+                categories={data.categorySales}
+              />
+
+              <PaymentMethods
+                payments={data.paymentBreakdown}
+              />
+            </div>
+
+            <ChartPanel
+              title="Best Selling Products"
+              description="Top 10 products by completed units sold"
+            >
+              <BestSellingTable
+                products={data.bestSellingProducts}
+              />
+            </ChartPanel>
+
+            <div className="grid gap-6 xl:grid-cols-2">
+              <ChartPanel
+                title="Customer Growth"
+                description="New customer registrations per day"
+              >
+                <CustomerGrowthChart
+                  data={data.customerGrowth}
+                />
+              </ChartPanel>
+
+              <ChartPanel
+                title="Order Status Distribution"
+                description="Current status of orders created in this period"
+              >
+                <BreakdownChart
+                  data={data.orderBreakdown}
+                  nameKey="status"
+                />
+              </ChartPanel>
+            </div>
+
+            <RevenueBreakdown
+              summary={data.summary}
+            />
+          </div>
+        )}
     </div>
   );
 }

@@ -39,10 +39,25 @@ import {
   deleteReview,
 } from "../controllers/reviewController.js";
 
+import {
+  getDashboard,
+  getSalesAnalytics,
+} from "../controllers/analyticsController.js";
+
 const router = express.Router();
 
 router.use(protect);
 router.use(authorize("admin"));
+
+router.get(
+  "/dashboard",
+  asyncHandler(getDashboard)
+);
+
+router.get(
+  "/analytics",
+  asyncHandler(getSalesAnalytics)
+);
 
 // INVENTORY
 
