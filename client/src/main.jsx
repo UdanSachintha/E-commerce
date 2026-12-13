@@ -9,6 +9,10 @@ import {
   CartProvider,
 } from "./context/CartContext";
 
+import {
+  WishlistProvider,
+} from "./context/WishlistContext";
+
 import "./index.css";
 
 createRoot(document.getElementById("root")).render(
@@ -16,6 +20,7 @@ createRoot(document.getElementById("root")).render(
     <BrowserRouter>
       <AuthProvider>
         <CartProvider>
+          <WishlistProvider>
         <App />
 
         <Toaster
@@ -38,6 +43,7 @@ createRoot(document.getElementById("root")).render(
             },
           }}
         />
+        </WishlistProvider>
         </CartProvider>
       </AuthProvider>
     </BrowserRouter>
