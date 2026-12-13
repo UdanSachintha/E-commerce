@@ -1,4 +1,4 @@
-import { Minus, Plus, ArrowLeft, ArrowRight, PackageSearch, ChevronLeft, ChevronRight, Maximize2, X, ShoppingBag, Heart, Truck, ShieldCheck, PackageCheck, Check, MessageSquare, LoaderCircle, CheckCircle2 } from "lucide-react";
+import { Minus, Plus, ArrowLeft, ArrowRight, PackageSearch, ChevronLeft, ChevronRight, Maximize2, X, ShoppingBag, Truck, ShieldCheck, PackageCheck, Check, MessageSquare, LoaderCircle, CheckCircle2 } from "lucide-react";
 import { useEffect, useState } from "react";
 import { Link, useParams, useNavigate } from "react-router-dom";
 import { motion, useReducedMotion } from "framer-motion";
@@ -9,6 +9,7 @@ import useCart from "../../hooks/useCart";
 
 import useAuth from "../../hooks/useAuth";
 import usePublicProducts from "../../hooks/usePublicProducts";
+import WishlistButton from "../../components/common/WishlistButton";
 
 export default function ProductDetails() {
   const { id } = useParams();
@@ -583,14 +584,6 @@ function ProductInformation({
     }
   }
 
-  // Temporary wishlist handler
-
-  const handleAddToWishlist = () => {
-    toast("Wishlist will be available soon.", {
-      icon: "♡",
-    });
-  };
-
   return (
     <section className="min-w-0 space-y-6">
 
@@ -937,21 +930,11 @@ function ProductInformation({
 
       {/* Wishlist button */}
 
-      <button
-        type="button"
-        onClick={handleAddToWishlist}
-        className="flex w-full items-center
-          justify-center gap-3 rounded-xl
-          border border-primary px-6 py-4
-          text-sm font-semibold text-primary
-          transition-colors hover:bg-soft-green"
-      >
-
-        <Heart size={20} />
-
-        Add to Wishlist
-
-      </button>
+      <WishlistButton
+        productId={productId}
+        variant="full"
+        className="w-full"
+      />
 
       {/* Shopping service information */}
 
