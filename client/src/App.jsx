@@ -20,6 +20,7 @@ import Products from "./pages/customer/Products";
 import ProductDetails from "./pages/customer/ProductDetails";
 import Cart from "./pages/customer/Cart";
 import Checkout from "./pages/customer/checkout";
+import Wishlist from "./pages/customer/Wishlist";
 // Admin pages
 import AdminDashboard from "./pages/admin/AdminDashboard";
 import AdminAnalytics from
@@ -189,7 +190,7 @@ export default function App() {
 
           <Route
             path="/wishlist"
-            element={<ComingSoon title="My Wishlist" />}
+            element={<Wishlist />}
           />
 
           <Route

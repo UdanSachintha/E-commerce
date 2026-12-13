@@ -20,6 +20,7 @@ import toast from "react-hot-toast";
 import useCart from "../../hooks/useCart";
 
 import useAuth from "../../hooks/useAuth";
+import WishlistButton from "./WishlistButton";
 
 function formatCurrency(value) {
   return `Rs. ${Number(value || 0).toLocaleString(
@@ -237,14 +238,10 @@ export default function ShopProductCard({
             bg-white shadow-sm
             hover:bg-[#E8EEE5]"
         >
-          <Heart
-            size={18}
-            className={
-              isWishlisted
-                ? "fill-red-500 text-red-500"
-                : "text-[#1F483A]"
-            }
-          />
+          <WishlistButton
+  productId={product._id || product.id}
+  className="absolute right-3 top-3 z-10"
+/>
         </button>
 
         {/* OUT OF STOCK */}
