@@ -7,6 +7,7 @@ import MegaMenu from "../components/common/MegaMenu";
 import { categories } from "../data/categories";
 import useScrollToTop from "../hooks/useScrollToTop";
 import useCart from "../hooks/useCart";
+import useWishlist from "../hooks/useWishlist";
 
 function ShopContainer({
   children,
@@ -194,14 +195,8 @@ function ShopNavbar() {
 
   const [scrolled, setScrolled] =
     useState(false);
-
+  
   const closeTimer = useRef(null);
-
-  // Temporary counts until Cart and Wishlist
-  // functionalities are implemented.
-
-  const cartCount = 0;
-  const wishlistCount = 0;
 
   const selectedCategory = categories.find(
     (category) => category.slug === activeCategory
@@ -245,11 +240,14 @@ function ShopNavbar() {
   };
 
   const {
-  totalItems,
-  loading: cartLoading,
-  error: cartError,
-} = useCart();
+    totalItems,
+    loading: cartLoading,
+    error: cartError,
+  } = useCart();
 
+  const {
+    totalItems: wishlistCount,
+  } = useWishlist();
   // Close menus after navigation
 
   useEffect(() => {
@@ -396,14 +394,36 @@ function ShopNavbar() {
                 items-center gap-2 sm:gap-4"
             >
 
-              <div className="hidden sm:block">
-                <ShopNavIcon
-                  icon={Heart}
-                  label="Wishlist"
-                  to="/wishlist"
-                  count={wishlistCount}
-                />
-              </div>
+              <Link
+  to="/wishlist"
+  aria-label={`Wishlist, ${wishlistCount} saved products`}
+  title="My Wishlist"
+  className="relative inline-flex
+    h-10 w-10 items-center
+    justify-center rounded-full
+    text-[#1F483A]
+    transition hover:bg-[#E8EEE5]"
+>
+  <Heart
+    size={23}
+    strokeWidth={1.8}
+  />
+
+  {wishlistCount > 0 && (
+    <span
+      className="absolute -right-1
+        -top-1 flex h-5 min-w-5
+        items-center justify-center
+        rounded-full bg-[#1F483A]
+        px-1 text-[10px]
+        font-semibold text-white"
+    >
+      {wishlistCount > 99
+        ? "99+"
+        : wishlistCount}
+    </span>
+  )}
+</Link>
 
               <Link
                 to="/cart"
