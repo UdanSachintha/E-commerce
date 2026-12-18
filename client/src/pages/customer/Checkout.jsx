@@ -1,412 +1,614 @@
 import {
+  useCallback,
   useEffect,
+  useRef,
   useState,
 } from "react";
 
 import {
-  Link,
-  useLocation,
-} from "react-router-dom";
-
-import {
-  ShieldCheck,
-  AlertTriangle,
-  LoaderCircle,
   ArrowLeft,
-  ShoppingBag,
+  MapPin,
+  Plus,
   CheckCircle2,
+  Truck,
+  ShoppingBag,
+  CreditCard,
+  AlertCircle,
+  RefreshCw,
+  ShieldCheck,
 } from "lucide-react";
 
-import useCart from "../../hooks/useCart";
+import { Link } from "react-router-dom";
 
 import {
-  verifyCartCheckout,
-} from "../../services/cartApi";
+  getAddresses,
+} from "../../services/addressApi";
 
-function formatCurrency(value) {
-  return `Rs. ${Number(value || 0).toLocaleString(
-    "en-LK",
+import useShippingQuote from
+  "../../hooks/useShippingQuote";
+
+import ShippingSummary from
+  "../../components/account/ShippingSummary";
+
+// COMMON STYLES
+
+const panelClass =
+  "rounded-xl border border-[#DCDDD7] " +
+  "bg-white p-5 sm:p-6";
+
+const primaryButton =
+  "inline-flex items-center justify-center " +
+  "gap-2 rounded-lg bg-[#1F483A] px-5 py-3 " +
+  "text-sm font-medium text-white " +
+  "transition hover:bg-[#16382C] " +
+  "disabled:cursor-not-allowed disabled:opacity-50";
+
+const secondaryButton =
+  "inline-flex items-center justify-center " +
+  "gap-2 rounded-lg border border-[#DCDDD7] " +
+  "px-4 py-3 text-sm font-medium text-[#1F483A] " +
+  "transition hover:bg-[#E8EEE5]";
+
+// CHECKOUT PROGRESS
+
+function CheckoutProgress() {
+  const steps = [
     {
-      minimumFractionDigits: 2,
-      maximumFractionDigits: 2,
-    }
-  )}`;
+      name: "Cart",
+      icon: ShoppingBag,
+      completed: true,
+    },
+    {
+      name: "Delivery",
+      icon: Truck,
+      active: true,
+    },
+    {
+      name: "Payment",
+      icon: CreditCard,
+    },
+    {
+      name: "Confirmation",
+      icon: CheckCircle2,
+    },
+  ];
+
+  return (
+    <div className="grid grid-cols-4 gap-2 rounded-xl border border-[#DCDDD7] bg-white p-4 sm:p-6">
+      {steps.map((step, index) => {
+        const Icon = step.icon;
+
+        return (
+          <div
+            key={step.name}
+            className="relative flex flex-col items-center gap-2"
+          >
+            {index < steps.length - 1 && (
+              <div className="absolute left-[65%] top-5 h-px w-[70%] bg-[#DCDDD7]" />
+            )}
+
+            <div
+              className={`relative z-10 flex h-10 w-10 items-center justify-center rounded-full ${
+                step.completed || step.active
+                  ? "bg-[#1F483A] text-white"
+                  : "bg-[#F8F7F4] text-[#737D76]"
+              }`}
+            >
+              <Icon size={18} />
+            </div>
+
+            <span
+              className={`text-center text-[10px] sm:text-xs ${
+                step.active
+                  ? "font-semibold text-[#1F483A]"
+                  : "text-[#737D76]"
+              }`}
+            >
+              {step.name}
+            </span>
+          </div>
+        );
+      })}
+    </div>
+  );
 }
 
+// ADDRESS SELECTION CARD
+
+function DeliveryAddressCard({
+  address,
+  selected,
+  onSelect,
+}) {
+  return (
+    <label
+      className={`flex cursor-pointer items-start gap-3 rounded-xl border p-4 transition sm:p-5 ${
+        selected
+          ? "border-[#1F483A] bg-[#F5F8F4]"
+          : "border-[#DCDDD7] bg-white hover:border-[#1F483A]/50"
+      }`}
+    >
+      <input
+        type="radio"
+        name="deliveryAddress"
+        value={address._id}
+        checked={selected}
+        onChange={() =>
+          onSelect(address._id)
+        }
+        className="mt-1 h-4 w-4 shrink-0 accent-[#1F483A]"
+      />
+
+      <div className="min-w-0 flex-1">
+        <div className="flex flex-wrap items-center gap-2">
+          <span className="font-semibold text-[#1D392F]">
+            {address.label}
+          </span>
+
+          {address.isDefault && (
+            <span className="rounded-full bg-[#E8EEE5] px-2.5 py-1 text-[11px] font-medium text-[#1F483A]">
+              Default
+            </span>
+          )}
+        </div>
+
+        <div className="mt-3 space-y-1 break-words text-sm leading-relaxed text-[#737D76]">
+          <p className="font-medium text-[#1D392F]">
+            {address.fullName}
+          </p>
+
+          <p>{address.addressLine1}</p>
+
+          {address.addressLine2 && (
+            <p>{address.addressLine2}</p>
+          )}
+
+          <p>
+            {address.city},{" "}
+            {address.district}
+          </p>
+
+          <p>
+            {address.province} Province
+          </p>
+
+          <p>
+            {address.postalCode},{" "}
+            {address.country}
+          </p>
+
+          <p className="pt-1">
+            {address.phone}
+          </p>
+        </div>
+      </div>
+
+      {selected && (
+        <CheckCircle2
+          size={20}
+          className="shrink-0 text-[#1F483A]"
+        />
+      )}
+    </label>
+  );
+}
+
+// MAIN CHECKOUT PAGE
+
 export default function Checkout() {
-  const location = useLocation();
+  const [addresses, setAddresses] =
+    useState([]);
 
-  const {
-    online,
-    refreshCart,
-  } = useCart();
+  const [
+    selectedAddressId,
+    setSelectedAddressId,
+  ] = useState("");
 
-  const checkoutToken =
-    location.state?.checkoutToken;
+  const [
+    addressLoading,
+    setAddressLoading,
+  ] = useState(true);
 
-  const expiresAt =
-    location.state?.expiresAt;
+  const [
+    addressError,
+    setAddressError,
+  ] = useState("");
 
-  const [cart, setCart] = useState(null);
+  const [
+    addressRevision,
+    setAddressRevision,
+  ] = useState(0);
 
-  const [loading, setLoading] =
-    useState(Boolean(checkoutToken));
+  const requestRef = useRef(null);
 
-  const [error, setError] = useState(
-    checkoutToken
-      ? ""
-      : "Please validate your shopping cart before checkout."
+  // SHIPPING QUOTE
+
+  const shippingState = useShippingQuote(
+    selectedAddressId,
+    addressRevision
   );
 
-  useEffect(() => {
-    if (!checkoutToken) {
-      return;
-    }
+  // LOAD CUSTOMER ADDRESSES
 
-    const controller = new AbortController();
+  const loadAddresses =
+    useCallback(async () => {
+      requestRef.current?.abort();
 
-    let active = true;
+      const controller =
+        new AbortController();
 
-    async function verifyCheckout() {
-      setLoading(true);
+      requestRef.current = controller;
 
-      setError("");
+      setAddressLoading(true);
+
+      setAddressError("");
 
       try {
         const response =
-          await verifyCartCheckout(
-            checkoutToken,
+          await getAddresses(
             controller.signal
           );
 
-        if (!active) {
+        if (controller.signal.aborted) {
           return;
         }
 
-        if (
-          !response.success ||
-          !response.checkout?.eligible
-        ) {
-          throw new Error(
-            "Checkout validation failed."
-          );
-        }
+        const savedAddresses =
+          response.addresses || [];
 
-        setCart(response.cart);
-      } catch (error) {
-        if (
-          !active ||
-          controller.signal.aborted
-        ) {
-          return;
-        }
+        setAddresses(savedAddresses);
 
-        setCart(null);
+        setSelectedAddressId(
+          (previous) => {
+            const stillExists =
+              savedAddresses.some(
+                (address) =>
+                  address._id === previous
+              );
 
-        setError(
-          error.response?.data?.message ||
-          "Unable to verify your shopping cart."
+            if (stillExists) {
+              return previous;
+            }
+
+            return (
+              response.defaultAddress?._id ||
+              savedAddresses[0]?._id ||
+              ""
+            );
+          }
         );
 
-        refreshCart({
-          silent: true,
-        });
-      } finally {
-        if (active) {
-          setLoading(false);
+        setAddressRevision(
+          (previous) => previous + 1
+        );
+      } catch (error) {
+        if (controller.signal.aborted) {
+          return;
         }
+
+        setAddressError(
+          error.response?.data?.message ||
+            "Unable to load delivery addresses."
+        );
+      } finally {
+        if (!controller.signal.aborted) {
+          setAddressLoading(false);
+        }
+      }
+    }, []);
+
+  useEffect(() => {
+    loadAddresses();
+
+    return () => {
+      requestRef.current?.abort();
+    };
+  }, [loadAddresses]);
+
+  // REFRESH SAVED ADDRESSES WHEN RETURNING
+
+  useEffect(() => {
+    function handleVisibilityChange() {
+      if (
+        document.visibilityState ===
+        "visible"
+      ) {
+        loadAddresses();
       }
     }
 
-    verifyCheckout();
-
-    return () => {
-      active = false;
-
-      controller.abort();
-    };
-  }, [
-    checkoutToken,
-    refreshCart,
-  ]);
-
-  useEffect(() => {
-    if (!expiresAt) {
-      return;
-    }
-
-    const remainingTime =
-      new Date(expiresAt).getTime() -
-      Date.now();
-
-    function expireQuotation() {
-      setCart(null);
-
-      setError(
-        "Your checkout quotation has expired. Return to your cart to validate it again."
-      );
-    }
-
-    if (remainingTime <= 0) {
-      expireQuotation();
-
-      return;
-    }
-
-    const timeout = window.setTimeout(
-      expireQuotation,
-      remainingTime
+    document.addEventListener(
+      "visibilitychange",
+      handleVisibilityChange
     );
 
     return () => {
-      window.clearTimeout(timeout);
+      document.removeEventListener(
+        "visibilitychange",
+        handleVisibilityChange
+      );
     };
-  }, [expiresAt]);
+  }, [loadAddresses]);
+
+  const quoteReady =
+    shippingState.canContinue &&
+    !addressLoading &&
+    !addressError;
 
   return (
-    <main
-      className="min-h-screen
-        bg-[#F8F7F4] py-10"
-    >
-      <div
-        className="mx-auto max-w-4xl
-          px-4 sm:px-6"
-      >
+    <main className="min-h-screen bg-[#F8F7F4]">
+      <div className="mx-auto max-w-7xl px-4 py-8 sm:px-6 lg:px-8 lg:py-12">
+        {/* PAGE HEADER */}
+
         <Link
           to="/cart"
-          className="inline-flex items-center
-            gap-2 text-sm font-medium
-            text-[#1F483A]"
+          className="inline-flex items-center gap-2 text-sm font-medium text-[#1F483A] hover:underline"
         >
           <ArrowLeft size={17} />
 
           Back to Shopping Cart
         </Link>
 
-        <h1
-          className="mb-8 mt-6
-            font-serif text-4xl
-            font-semibold text-[#1D392F]"
-        >
-          Checkout
-        </h1>
+        <div className="mb-7 mt-5">
+          <h1 className="font-serif text-3xl font-semibold text-[#1D392F] sm:text-4xl">
+            Checkout
+          </h1>
 
-        {loading ? (
-          <div
-            className="flex flex-col
-              items-center rounded-2xl
-              border border-[#DCDDD7]
-              bg-white p-12 text-center"
-          >
-            <LoaderCircle
-              size={36}
-              className="animate-spin
-                text-[#1F483A]"
-            />
+          <p className="mt-2 text-sm text-[#737D76]">
+            Complete your delivery information
+            and review your order.
+          </p>
+        </div>
 
-            <p
-              className="mt-4
-                text-[#737D76]"
-            >
-              Verifying current prices
-              and available stock...
-            </p>
-          </div>
-        ) : error || !online || !cart ? (
-          <div
-            role="alert"
-            className="rounded-2xl
-              border border-amber-200
-              bg-amber-50 p-6"
-          >
-            <AlertTriangle
-              size={28}
-              className="text-amber-700"
-            />
+        <CheckoutProgress />
 
-            <h2
-              className="mt-4 text-xl
-                font-semibold text-amber-900"
-            >
-              Checkout unavailable
-            </h2>
+        {/* MAIN GRID */}
 
-            <p
-              className="mt-2 text-sm
-                leading-6 text-amber-800"
-            >
-              {!online
-                ? "Reconnect to the internet before checkout."
-                : error ||
-                  "Please validate your cart again."}
-            </p>
+        <div className="mt-7 grid grid-cols-1 items-start gap-6 lg:grid-cols-[minmax(0,1fr)_400px] xl:grid-cols-[minmax(0,1fr)_440px]">
+          {/* LEFT COLUMN */}
 
-            <Link
-              to="/cart"
-              className="mt-5 inline-flex
-                items-center gap-2 rounded-xl
-                bg-[#1F483A] px-5 py-3
-                text-sm font-semibold
-                text-white"
-            >
-              <ShoppingBag size={17} />
-
-              Review Shopping Cart
-            </Link>
-          </div>
-        ) : (
           <div className="space-y-6">
-            <div
-              className="flex items-start
-                gap-3 rounded-2xl
-                border border-green-200
-                bg-green-50 p-5"
-            >
-              <CheckCircle2
-                size={25}
-                className="shrink-0
-                  text-green-700"
-              />
+            <section className={panelClass}>
+              <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
+                <div className="flex items-center gap-3">
+                  <div className="rounded-lg bg-[#E8EEE5] p-3">
+                    <MapPin
+                      size={23}
+                      className="text-[#1F483A]"
+                    />
+                  </div>
 
-              <div>
-                <h2
-                  className="font-semibold
-                    text-green-900"
-                >
-                  Shopping cart validated
-                </h2>
+                  <div>
+                    <h2 className="text-lg font-semibold text-[#1D392F]">
+                      Delivery Address
+                    </h2>
 
-                <p
-                  className="mt-1 text-sm
-                    text-green-800"
+                    <p className="mt-1 text-xs text-[#737D76]">
+                      Select where to deliver
+                      your order.
+                    </p>
+                  </div>
+                </div>
+
+                <Link
+                  to="/account"
+                  className={secondaryButton}
                 >
-                  Your product prices and
-                  available quantities have
-                  been checked successfully.
-                </p>
+                  <Plus size={17} />
+
+                  Manage Addresses
+                </Link>
               </div>
-            </div>
 
-            <section
-              className="rounded-2xl
-                border border-[#DCDDD7]
-                bg-white p-6"
-            >
-              <h2
-                className="text-xl
-                  font-semibold text-[#1D392F]"
-              >
-                Order Summary
-              </h2>
+              {/* LOADING */}
 
-              <div
-                className="mt-5
-                  divide-y divide-[#DCDDD7]"
-              >
-                {cart.items.map((item) => (
+              {addressLoading && (
+                <div
+                  role="status"
+                  className="mt-6 animate-pulse space-y-4"
+                >
+                  <div className="h-40 rounded-xl bg-gray-100" />
+
+                  <div className="h-40 rounded-xl bg-gray-100" />
+
+                  <span className="sr-only">
+                    Loading delivery addresses
+                  </span>
+                </div>
+              )}
+
+              {/* ERROR */}
+
+              {!addressLoading &&
+                addressError && (
                   <div
-                    key={item.productId}
-                    className="flex items-center
-                      justify-between gap-4 py-4"
+                    role="alert"
+                    className="mt-6 rounded-xl border border-red-200 bg-red-50 p-5"
                   >
-                    <div>
-                      <p
-                        className="font-medium
-                          text-[#1D392F]"
-                      >
-                        {item.name}
-                      </p>
+                    <div className="flex items-start gap-2 text-red-700">
+                      <AlertCircle
+                        size={19}
+                        className="shrink-0"
+                      />
 
-                      <p
-                        className="mt-1 text-sm
-                          text-[#737D76]"
-                      >
-                        Quantity: {item.quantity}
+                      <p className="text-sm">
+                        {addressError}
                       </p>
                     </div>
 
-                    <p
-                      className="text-right
-                        font-semibold
-                        text-[#1F483A]"
+                    <button
+                      type="button"
+                      onClick={loadAddresses}
+                      className={`${secondaryButton} mt-4`}
                     >
-                      {formatCurrency(
-                        item.lineTotal
-                      )}
-                    </p>
+                      <RefreshCw size={16} />
+
+                      Try Again
+                    </button>
                   </div>
-                ))}
-              </div>
+                )}
 
-              <div
-                className="mt-5 flex
-                  justify-between gap-4
-                  border-t border-[#DCDDD7]
-                  pt-5"
-              >
-                <span className="font-semibold">
-                  Subtotal
-                </span>
+              {/* EMPTY ADDRESSES */}
 
-                <span
-                  className="text-xl
-                    font-bold text-[#1F483A]"
-                >
-                  {formatCurrency(
-                    cart.subtotal
-                  )}
-                </span>
-              </div>
+              {!addressLoading &&
+                !addressError &&
+                addresses.length === 0 && (
+                  <div className="mt-6 rounded-xl border border-dashed border-[#DCDDD7] px-5 py-12 text-center">
+                    <MapPin
+                      size={38}
+                      className="mx-auto text-[#1F483A]"
+                    />
+
+                    <h3 className="mt-4 font-semibold text-[#1D392F]">
+                      No delivery addresses
+                    </h3>
+
+                    <p className="mt-2 text-sm text-[#737D76]">
+                      Add a delivery address
+                      before continuing.
+                    </p>
+
+                    <Link
+                      to="/account"
+                      className={`${primaryButton} mt-5`}
+                    >
+                      <Plus size={17} />
+
+                      Add Delivery Address
+                    </Link>
+                  </div>
+                )}
+
+              {/* ADDRESS SELECTION */}
+
+              {!addressLoading &&
+                !addressError &&
+                addresses.length > 0 && (
+                  <fieldset className="mt-6 space-y-4">
+                    <legend className="sr-only">
+                      Select delivery address
+                    </legend>
+
+                    {addresses.map(
+                      (address) => (
+                        <DeliveryAddressCard
+                          key={address._id}
+                          address={address}
+                          selected={
+                            selectedAddressId ===
+                            address._id
+                          }
+                          onSelect={
+                            setSelectedAddressId
+                          }
+                        />
+                      )
+                    )}
+                  </fieldset>
+                )}
             </section>
 
-            <section
-              className="rounded-2xl
-                border border-[#DCDDD7]
-                bg-white p-6"
-            >
-              <div
-                className="flex items-center
-                  gap-3"
-              >
-                <ShieldCheck
-                  size={25}
-                  className="text-[#1F483A]"
-                />
+            {/* DELIVERY INFORMATION */}
 
-                <h2
-                  className="text-lg
-                    font-semibold
-                    text-[#1D392F]"
-                >
-                  Ready for Order Placement
-                </h2>
+            <section className={panelClass}>
+              <h2 className="text-lg font-semibold text-[#1D392F]">
+                Delivery Information
+              </h2>
+
+              <div className="mt-4 space-y-4">
+                <div className="flex items-start gap-3">
+                  <Truck
+                    size={20}
+                    className="shrink-0 text-[#1F483A]"
+                  />
+
+                  <div>
+                    <p className="text-sm font-medium text-[#1D392F]">
+                      Standard Delivery
+                    </p>
+
+                    <p className="mt-1 text-sm leading-relaxed text-[#737D76]">
+                      Delivery is available
+                      across Sri Lanka,
+                      subject to store availability.
+                    </p>
+                  </div>
+                </div>
+
+                <div className="flex items-start gap-3">
+                  <ShieldCheck
+                    size={20}
+                    className="shrink-0 text-[#1F483A]"
+                  />
+
+                  <div>
+                    <p className="text-sm font-medium text-[#1D392F]">
+                      Secure Checkout
+                    </p>
+
+                    <p className="mt-1 text-sm leading-relaxed text-[#737D76]">
+                      Product prices and delivery
+                      charges are calculated
+                      securely by our server.
+                    </p>
+                  </div>
+                </div>
               </div>
+            </section>
+          </div>
 
-              <p
-                className="mt-3 text-sm
-                  leading-6 text-[#737D76]"
-              >
-                Your cart is ready for the
-                next checkout step. Delivery
-                information and order placement
-                will be implemented in Stage 10.
-                Stock has not been reserved.
-              </p>
+          {/* RIGHT COLUMN */}
+
+          <aside className="space-y-5 lg:sticky lg:top-24">
+            <ShippingSummary
+              addressId={
+                addressLoading || addressError
+                  ? ""
+                  : selectedAddressId
+              }
+              shippingState={shippingState}
+            />
+
+            {/* NEXT STAGE PLACEHOLDER */}
+
+            <div className={panelClass}>
+              {quoteReady ? (
+                <div className="mb-4 flex items-start gap-2 rounded-lg bg-[#E8EEE5] p-3">
+                  <CheckCircle2
+                    size={19}
+                    className="shrink-0 text-[#1F483A]"
+                  />
+
+                  <p className="text-sm text-[#1F483A]">
+                    Delivery information
+                    successfully validated.
+                  </p>
+                </div>
+              ) : (
+                <p className="mb-4 text-sm text-[#737D76]">
+                  A valid shipping quote is
+                  required before continuing.
+                </p>
+              )}
 
               <button
                 type="button"
                 disabled
-                className="mt-5 w-full
-                  cursor-not-allowed
-                  rounded-xl bg-gray-200
-                  px-5 py-3 font-semibold
-                  text-gray-500"
+                className={`${primaryButton} w-full`}
               >
-                Place Order
+                <CreditCard size={18} />
+
+                Continue to Payment
               </button>
-            </section>
-          </div>
-        )}
+
+              <p className="mt-3 text-center text-xs text-[#737D76]">
+                Payment and order placement
+                will be enabled in the next
+                implementation stages.
+              </p>
+            </div>
+          </aside>
+        </div>
       </div>
     </main>
   );
