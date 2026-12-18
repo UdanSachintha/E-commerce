@@ -19,7 +19,7 @@ import Account from "./pages/customer/Account";
 import Products from "./pages/customer/Products";
 import ProductDetails from "./pages/customer/ProductDetails";
 import Cart from "./pages/customer/Cart";
-import Checkout from "./pages/customer/checkout";
+import Checkout from "./pages/customer/Checkout";
 import Wishlist from "./pages/customer/Wishlist";
 // Admin pages
 import AdminDashboard from "./pages/admin/AdminDashboard";
