@@ -1,0 +1,83 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import mongoose from "mongoose";
+import Cart from "../models/Cart.js";
+import Product from "../models/Product.js";
+import Category from "../models/Category.js";
+import Address from "../models/Address.js";
+import StoreSettings from "../models/StoreSettings.js";
+import User from "../models/user.js";
+import Order from "../models/Order.js";
+import StockMovement from "../models/StockMovement.js";
+import { buildCheckoutData } from "../controllers/checkoutController.js";
+import { executeOrderPlacement } from "../controllers/orderPlacementController.js";
+import { generateCheckoutToken, generateIdempotencyKey } from "../utils/checkoutUtils.js";
+
+function query(data) {
+  return {
+    select() { return this; },
+    session() { return this; },
+    lean: async () => data,
+    then: (resolve, reject) => Promise.resolve(data).then(resolve, reject),
+  };
+}
+
+test("COD checkout validates the order and stock movement and replays safely", async t => {
+  const previous = process.env.CHECKOUT_TOKEN_SECRET;
+  process.env.CHECKOUT_TOKEN_SECRET = "test-only-checkout-secret-for-order-placement";
+  t.after(() => {
+    if (previous === undefined) delete process.env.CHECKOUT_TOKEN_SECRET;
+    else process.env.CHECKOUT_TOKEN_SECRET = previous;
+  });
+  const customer = new User({ fullName: "Test Customer", email: "test@example.com" });
+  const customerId = customer._id;
+  const category = new Category({ isActive: true });
+  const product = new Product({
+    name: "Test desk", sku: "TEST-01", slug: "test-desk", category: category._id,
+    price: 600, salePrice: 500, stock: 3, isActive: true,
+  });
+  const cart = new Cart({ customer: customerId, items: [{ product: product._id, quantity: 2 }] });
+  const book = new Address({ addresses: [{
+    fullName: customer.fullName, phone: "+94771234567", province: "Western",
+    district: "Colombo", city: "Colombo", addressLine1: "1 Main Road",
+    postalCode: "00100", country: "Sri Lanka",
+  }] });
+  t.mock.method(mongoose, "startSession", async () => ({
+    inTransaction: () => true, withTransaction: fn => fn(), endSession() {},
+  }));
+  t.mock.method(User, "findOne", () => query(customer));
+  t.mock.method(Address, "findOne", () => query(book));
+  t.mock.method(StoreSettings, "findOne", () => query({
+    storeActive: true, currency: "LKR", deliveryEnabled: true,
+    deliveryCharge: 125, freeDeliveryEnabled: true,
+    freeDeliveryThreshold: 2000, estimatedDeliveryDays: 3,
+  }));
+  t.mock.method(Cart, "findOne", () => query(cart));
+  t.mock.method(Category, "find", () => query([category]));
+  t.mock.method(Product, "find", () => query([product]));
+  let saved;
+  t.mock.method(Order, "findOne", () => query(saved));
+  t.mock.method(Order.prototype, "save", async function () {
+    await this.validate();
+    saved = this;
+  });
+  t.mock.method(Product, "findOneAndUpdate", async () => product);
+  t.mock.method(StockMovement, "create", async ([movement]) => {
+    await new StockMovement(movement).validate();
+    assert.equal(movement.type, "decrease");
+    assert.equal(movement.newStock, 1);
+  });
+  t.mock.method(Cart, "updateOne", async () => ({ modifiedCount: 1 }));
+  const { snapshot } = await buildCheckoutData({
+    customerId, addressId: String(book.addresses[0]._id), paymentMethod: "cod",
+  });
+  const idempotencyKey = generateIdempotencyKey();
+  const checkoutToken = generateCheckoutToken({ customerId, snapshot, idempotencyKey });
+  const request = { customerId, checkoutToken, idempotencyKey };
+  const { order } = await executeOrderPlacement(request);
+  assert.equal(order.totals.grandTotal, 1125);
+  assert.equal(order.payment.method, "cash-on-delivery");
+  assert.equal((await executeOrderPlacement(request)).replayed, true);
+  assert.equal(Product.findOneAndUpdate.mock.callCount(), 1);
+  assert.equal(Cart.updateOne.mock.callCount(), 1);
+});

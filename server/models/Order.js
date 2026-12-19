@@ -726,7 +726,7 @@ const orderSchema = new mongoose.Schema(
 
       immutable: true,
 
-      default: generateOrderNumber,
+      default: () => generateOrderNumber(),
 
       match: [
         /^VEL-\d{8}-[A-F0-9]{8}$/,

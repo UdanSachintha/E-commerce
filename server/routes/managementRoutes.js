@@ -21,7 +21,6 @@ import {
   getOrders,
   getOrderStats,
   getOrderById,
-  updateOrderStatus,
   recordCashPayment,
 } from "../controllers/orderController.js";
 
@@ -101,11 +100,6 @@ router.get(
 router.get(
   "/orders/:id",
   asyncHandler(getOrderById)
-);
-
-router.patch(
-  "/orders/:id/status",
-  asyncHandler(updateOrderStatus)
 );
 
 router.patch(

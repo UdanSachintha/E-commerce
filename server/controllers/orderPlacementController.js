@@ -17,7 +17,6 @@ import {
 } from "../utils/shippingUtils.js";
 
 import {
-  generateOrderNumber,
   createOrderRequestHash,
   assertMatchingRequest,
   createOrderItems,
@@ -56,7 +55,7 @@ async function findExistingOrder({
     customer: customerId,
 
     idempotencyKey,
-  }).session(session);
+  }).select("+requestHash").session(session);
 
   if (!order) {
     return null;
@@ -92,7 +91,7 @@ async function clearPurchasedCart({
   const currentFingerprint =
     createCartFingerprint(
       cart.items.map((item) => ({
-        productId: item.productId,
+        productId: item.product,
 
         quantity: item.quantity,
       }))
@@ -152,14 +151,13 @@ function buildOrderDocument({
   requestHash,
 }) {
   return new Order({
-    orderNumber: generateOrderNumber(),
-
     customer: customer._id,
 
     customerSnapshot: {
       fullName: customer.fullName,
 
       email: customer.email,
+      phone: checkout.deliveryAddress.phone,
     },
 
     items: createOrderItems(
@@ -171,17 +169,22 @@ function buildOrderDocument({
     },
 
     shipping: {
-      ...checkout.shipping,
+      method: checkout.shipping.method,
+      charge: checkout.shipping.shippingCharge,
+      estimatedDeliveryDays: checkout.shipping.estimatedDeliveryDays,
+      estimatedDeliveryDate: checkout.shipping.estimatedDeliveryDate,
     },
 
     totals: {
       ...checkout.totals,
+      totalItems: checkout.itemCount,
+      totalQuantity: checkout.totalQuantity,
     },
 
     currency: checkout.currency,
 
     payment: {
-      method: "cod",
+      method: "cash-on-delivery",
 
       status: "pending",
 
