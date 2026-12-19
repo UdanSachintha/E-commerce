@@ -47,16 +47,44 @@ const stockMovementSchema = new mongoose.Schema(
       ref: "User",
       required: true,
     },
+
+    order: {
+  type: mongoose.Schema.Types.ObjectId,
+  ref: "Order",
+  default: null,
+},
+
+orderNumber: {
+  type: String,
+  trim: true,
+  default: "",
+},
+
+movementKey: {
+  type: String,
+  immutable: true,
+  trim: true,
+},
   },
   {
     timestamps: true,
   }
 );
 
-stockMovementSchema.index({
-  product: 1,
-  createdAt: -1,
-});
+stockMovementSchema.index(
+  {
+    movementKey: 1,
+  },
+  {
+    unique: true,
+
+    partialFilterExpression: {
+      movementKey: {
+        $type: "string",
+      },
+    },
+  }
+);
 
 export default mongoose.model(
   "StockMovement",
