@@ -946,6 +946,61 @@ const orderSchema = new mongoose.Schema(
 
       select: false,
     },
+    
+    inventory: {
+  deducted: {
+    type: Boolean,
+    default: false,
+  },
+
+  deductedAt: {
+    type: Date,
+    default: null,
+  },
+
+  restored: {
+    type: Boolean,
+    default: false,
+  },
+
+  restoredAt: {
+    type: Date,
+    default: null,
+  },
+},
+
+confirmedAt: {
+  type: Date,
+  default: null,
+},
+
+processingAt: {
+  type: Date,
+  default: null,
+},
+
+shippedAt: {
+  type: Date,
+  default: null,
+},
+
+deliveredAt: {
+  type: Date,
+  default: null,
+},
+
+cancelledAt: {
+  type: Date,
+  default: null,
+},
+
+cancellationReason: {
+  type: String,
+  trim: true,
+  maxlength: 500,
+  default: "",
+},
+
   },
 
   {
@@ -983,6 +1038,12 @@ orderSchema.index(
 
   {
     unique: true,
+
+    partialFilterExpression: {
+      idempotencyKey: {
+        $type: "string",
+      },
+    },
   }
 );
 
