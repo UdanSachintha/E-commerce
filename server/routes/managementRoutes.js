@@ -44,6 +44,11 @@ import {
   getSalesAnalytics,
 } from "../controllers/analyticsController.js";
 
+import {
+  validateOrderStatusUpdate,
+  updateOrderStatus,
+} from "../controllers/orderLifecycleController.js";
+
 const router = express.Router();
 
 router.use(protect);
@@ -106,6 +111,14 @@ router.patch(
 router.patch(
   "/orders/:id/cash-payment",
   asyncHandler(recordCashPayment)
+);
+
+router.patch(
+  "/orders/:id/status",
+
+  validateOrderStatusUpdate,
+
+  updateOrderStatus
 );
 
 // CUSTOMERS
