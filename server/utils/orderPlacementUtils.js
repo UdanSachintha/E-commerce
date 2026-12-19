@@ -179,7 +179,7 @@ export function groupOrderItems(items) {
 
 export function createOrderItems(items) {
   return items.map((item) => ({
-    productId: item.productId,
+    product: item.productId,
 
     name: item.name,
 

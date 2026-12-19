@@ -41,7 +41,7 @@ async function createStockMovement({
       {
         product: productId,
 
-        type,
+        type: type === "order-deduction" ? "decrease" : "increase",
 
         quantity,
 
