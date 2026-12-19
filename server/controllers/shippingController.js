@@ -382,6 +382,7 @@ export async function buildShippingQuote({
   customerId,
   addressId,
   session = null,
+  includeAddress = false,
 }) {
   const settings =
     await getShippingSettings(session);
@@ -417,38 +418,42 @@ export async function buildShippingQuote({
   );
 
   return {
-    currency: "LKR",
+  ...(includeAddress
+    ? { deliveryAddress: address }
+    : {}),
 
-    items: cart.items,
+  currency: "LKR",
 
-    itemCount: cart.itemCount,
+  items: cart.items,
 
-    totalQuantity: cart.totalQuantity,
+  itemCount: cart.itemCount,
 
-    shipping,
+  totalQuantity: cart.totalQuantity,
 
-    totals: {
-      originalSubtotal:
-        cart.originalSubtotal,
+  shipping,
 
-      productDiscount:
-        cart.productDiscount,
+  totals: {
+    originalSubtotal:
+      cart.originalSubtotal,
 
-      subtotal: cart.subtotal,
+    productDiscount:
+      cart.productDiscount,
 
-      couponDiscount,
+    subtotal: cart.subtotal,
 
-      totalDiscount:
-        cart.productDiscount,
+    couponDiscount,
 
-      shippingCharge:
-        shipping.shippingCharge,
+    totalDiscount:
+      cart.productDiscount,
 
-      tax,
+    shippingCharge:
+      shipping.shippingCharge,
 
-      grandTotal,
-    },
-  };
+    tax,
+
+    grandTotal,
+  },
+};
 }
 
 // ERROR HANDLER
