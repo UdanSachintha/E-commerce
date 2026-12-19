@@ -1,9 +1,4 @@
-import {
-  useCallback,
-  useEffect,
-  useRef,
-  useState,
-} from "react";
+import { useState } from "react";
 
 import {
   ArrowLeft,
@@ -20,12 +15,7 @@ import {
 
 import { Link } from "react-router-dom";
 
-import {
-  getAddresses,
-} from "../../services/addressApi";
-
-import useShippingQuote from
-  "../../hooks/useShippingQuote";
+import useCheckout from "../../hooks/useCheckout";
 
 import ShippingSummary from
   "../../components/account/ShippingSummary";
@@ -51,7 +41,7 @@ const secondaryButton =
 
 // CHECKOUT PROGRESS
 
-function CheckoutProgress() {
+function CheckoutProgress({ payment }) {
   const steps = [
     {
       name: "Cart",
@@ -61,11 +51,13 @@ function CheckoutProgress() {
     {
       name: "Delivery",
       icon: Truck,
-      active: true,
+      active: !payment,
+      completed: payment,
     },
     {
       name: "Payment",
       icon: CreditCard,
+      active: payment,
     },
     {
       name: "Confirmation",
@@ -196,144 +188,38 @@ function DeliveryAddressCard({
 // MAIN CHECKOUT PAGE
 
 export default function Checkout() {
-  const [addresses, setAddresses] =
-    useState([]);
-
-  const [
-    selectedAddressId,
-    setSelectedAddressId,
-  ] = useState("");
-
-  const [
-    addressLoading,
-    setAddressLoading,
-  ] = useState(true);
-
-  const [
-    addressError,
-    setAddressError,
-  ] = useState("");
-
-  const [
-    addressRevision,
-    setAddressRevision,
-  ] = useState(0);
-
-  const requestRef = useRef(null);
-
-  // SHIPPING QUOTE
-
-  const shippingState = useShippingQuote(
-    selectedAddressId,
-    addressRevision
+  const flow = useCheckout();
+  const {
+    addresses, selectedAddressId, addressesLoading: addressLoading,
+    addressError, selectAddress, checkout, previewLoading, error,
+    paymentMethods, paymentMethod, paymentLoading, paymentError,
+    remainingSeconds, expired, pendingRequest, submitting, online,
+  } = flow;
+  const [payment, setPayment] = useState(false);
+  const locked = submitting || Boolean(pendingRequest);
+  const ready = Boolean(
+    checkout?.shipping?.available && selectedAddressId && online &&
+    !addressLoading && !addressError && !previewLoading &&
+    !paymentLoading && !paymentError && !expired && !error && !locked
   );
+  const time = [Math.floor(remainingSeconds / 60), remainingSeconds % 60]
+    .map(value => String(value).padStart(2, "0")).join(":");
 
-  // LOAD CUSTOMER ADDRESSES
+  function refresh() {
+    if (locked) return;
+    if (paymentError) flow.loadPaymentMethods();
+    else flow.loadPreview();
+  }
 
-  const loadAddresses =
-    useCallback(async () => {
-      requestRef.current?.abort();
-
-      const controller =
-        new AbortController();
-
-      requestRef.current = controller;
-
-      setAddressLoading(true);
-
-      setAddressError("");
-
-      try {
-        const response =
-          await getAddresses(
-            controller.signal
-          );
-
-        if (controller.signal.aborted) {
-          return;
-        }
-
-        const savedAddresses =
-          response.addresses || [];
-
-        setAddresses(savedAddresses);
-
-        setSelectedAddressId(
-          (previous) => {
-            const stillExists =
-              savedAddresses.some(
-                (address) =>
-                  address._id === previous
-              );
-
-            if (stillExists) {
-              return previous;
-            }
-
-            return (
-              response.defaultAddress?._id ||
-              savedAddresses[0]?._id ||
-              ""
-            );
-          }
-        );
-
-        setAddressRevision(
-          (previous) => previous + 1
-        );
-      } catch (error) {
-        if (controller.signal.aborted) {
-          return;
-        }
-
-        setAddressError(
-          error.response?.data?.message ||
-            "Unable to load delivery addresses."
-        );
-      } finally {
-        if (!controller.signal.aborted) {
-          setAddressLoading(false);
-        }
-      }
-    }, []);
-
-  useEffect(() => {
-    loadAddresses();
-
-    return () => {
-      requestRef.current?.abort();
-    };
-  }, [loadAddresses]);
-
-  // REFRESH SAVED ADDRESSES WHEN RETURNING
-
-  useEffect(() => {
-    function handleVisibilityChange() {
-      if (
-        document.visibilityState ===
-        "visible"
-      ) {
-        loadAddresses();
-      }
-    }
-
-    document.addEventListener(
-      "visibilitychange",
-      handleVisibilityChange
-    );
-
-    return () => {
-      document.removeEventListener(
-        "visibilitychange",
-        handleVisibilityChange
-      );
-    };
-  }, [loadAddresses]);
-
-  const quoteReady =
-    shippingState.canContinue &&
-    !addressLoading &&
-    !addressError;
+  const shippingState = {
+    quote: checkout,
+    loading: previewLoading || paymentLoading,
+    error: pendingRequest ? "" : paymentError || error?.message,
+    errorCode: error?.code,
+    issues: error?.issues || [],
+    isExpired: expired,
+    refresh,
+  };
 
   return (
     <main className="min-h-screen bg-[#F8F7F4]">
@@ -360,7 +246,7 @@ export default function Checkout() {
           </p>
         </div>
 
-        <CheckoutProgress />
+        <CheckoutProgress payment={payment} />
 
         {/* MAIN GRID */}
 
@@ -438,7 +324,7 @@ export default function Checkout() {
 
                     <button
                       type="button"
-                      onClick={loadAddresses}
+                      onClick={() => flow.loadAddresses().catch(() => {})}
                       className={`${secondaryButton} mt-4`}
                     >
                       <RefreshCw size={16} />
@@ -484,7 +370,7 @@ export default function Checkout() {
               {!addressLoading &&
                 !addressError &&
                 addresses.length > 0 && (
-                  <fieldset className="mt-6 space-y-4">
+                  <fieldset disabled={locked} className="mt-6 space-y-4">
                     <legend className="sr-only">
                       Select delivery address
                     </legend>
@@ -499,7 +385,7 @@ export default function Checkout() {
                             address._id
                           }
                           onSelect={
-                            setSelectedAddressId
+                            selectAddress
                           }
                         />
                       )
@@ -569,44 +455,72 @@ export default function Checkout() {
               shippingState={shippingState}
             />
 
-            {/* NEXT STAGE PLACEHOLDER */}
-
-            <div className={panelClass}>
-              {quoteReady ? (
-                <div className="mb-4 flex items-start gap-2 rounded-lg bg-[#E8EEE5] p-3">
-                  <CheckCircle2
-                    size={19}
-                    className="shrink-0 text-[#1F483A]"
-                  />
-
-                  <p className="text-sm text-[#1F483A]">
-                    Delivery information
-                    successfully validated.
+            <section className={panelClass + " space-y-4 text-sm text-[#1D392F]"}>
+              {!online && <p role="alert">Reconnect to continue checkout.</p>}
+              {pendingRequest ? (
+                <>
+                  <p role="status">
+                    {submitting ? "Placing your order…" : "Order status is uncertain. Retry the same order to check its status."}
                   </p>
-                </div>
+                  {error && <p role="alert">{error.message}</p>}
+                  <button type="button" className={primaryButton + " w-full"}
+                    disabled={!online || submitting} onClick={flow.retryOrder}>
+                    {submitting ? "Please wait…" : "Retry Order"}
+                  </button>
+                </>
               ) : (
-                <p className="mb-4 text-sm text-[#737D76]">
-                  A valid shipping quote is
-                  required before continuing.
-                </p>
+                <>
+                  {ready && (
+                    <p role="timer">Checkout expires in <strong className="tabular-nums">{time}</strong></p>
+                  )}
+                  {!payment ? (
+                    <button type="button" className={primaryButton + " w-full"}
+                      disabled={!ready} onClick={() => setPayment(true)}>
+                      <CreditCard size={18} /> Continue to Payment
+                    </button>
+                  ) : (
+                    <>
+                      <fieldset disabled={locked || paymentLoading} className="space-y-3">
+                        <legend className="mb-3 text-lg font-semibold">Payment Method</legend>
+                        {paymentMethods.map(method => (
+                          <label key={method.value}
+                            className={"flex items-start gap-3 rounded-xl border p-4 " +
+                              (!method.enabled ? "opacity-60" : paymentMethod === method.value
+                                ? "border-[#1F483A] bg-[#F5F8F4]" : "cursor-pointer border-[#DCDDD7]")}>
+                            <input type="radio" name="paymentMethod" className="mt-1 accent-[#1F483A]"
+                              value={method.value} disabled={!method.enabled}
+                              checked={paymentMethod === method.value}
+                              onChange={() => flow.selectPaymentMethod(method.value)} />
+                            <span>
+                              <strong className="block">{method.label}</strong>
+                              {method.enabled ? method.description : "Currently unavailable"}
+                            </span>
+                          </label>
+                        ))}
+                      </fieldset>
+                      {flow.reviewRequired && ready && (
+                        <div className="space-y-2 rounded-lg bg-amber-50 p-3">
+                          <p role="alert">Your checkout changed. Review the updated items, delivery details and total above.</p>
+                          <button type="button" className={secondaryButton} onClick={flow.acceptChanges}>
+                            Accept Changes
+                          </button>
+                        </div>
+                      )}
+                      <label className="flex items-start gap-3">
+                        <input type="checkbox" className="mt-1 accent-[#1F483A]"
+                          checked={flow.acceptedTerms} disabled={!ready || flow.reviewRequired}
+                          onChange={event => flow.setAcceptedTerms(event.target.checked)} />
+                        I confirm my delivery details and agree to pay the order total on delivery.
+                      </label>
+                      <button type="button" className={primaryButton + " w-full"}
+                        disabled={!ready || !flow.canPlaceOrder} onClick={flow.submitOrder}>
+                        {submitting ? "Verifying order…" : "Place Order"}
+                      </button>
+                    </>
+                  )}
+                </>
               )}
-
-              <button
-                type="button"
-                disabled
-                className={`${primaryButton} w-full`}
-              >
-                <CreditCard size={18} />
-
-                Continue to Payment
-              </button>
-
-              <p className="mt-3 text-center text-xs text-[#737D76]">
-                Payment and order placement
-                will be enabled in the next
-                implementation stages.
-              </p>
-            </div>
+            </section>
           </aside>
         </div>
       </div>
