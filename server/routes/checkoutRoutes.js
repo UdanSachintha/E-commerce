@@ -16,9 +16,13 @@ import {
   verifyCheckout,
 } from "../controllers/checkoutController.js";
 
+import {
+  placeOrder,
+} from "../controllers/orderPlacementController.js";
+
 const router = express.Router();
 
-// AUTHENTICATED CUSTOMERS ONLY
+// AUTHENTICATION
 
 router.use(protect);
 
@@ -26,7 +30,7 @@ router.use(
   authorize("customer")
 );
 
-// PREVENT CHECKOUT RESPONSE CACHING
+// DISABLE CACHING
 
 router.use((req, res, next) => {
   res.set(
@@ -37,18 +41,21 @@ router.use((req, res, next) => {
   next();
 });
 
-// GET PAYMENT METHODS
+// PAYMENT METHODS
 
 router.get(
   "/payment-methods",
+
   getPaymentMethods
 );
 
-// CREATE CHECKOUT PREVIEW
+// CHECKOUT PREVIEW
 
 router.post(
   "/preview",
+
   validateCheckoutPreview,
+
   createCheckoutPreview
 );
 
@@ -56,8 +63,20 @@ router.post(
 
 router.post(
   "/verify",
+
   validateCheckoutVerification,
+
   verifyCheckout
+);
+
+// PLACE ORDER
+
+router.post(
+  "/place-order",
+
+  validateCheckoutVerification,
+
+  placeOrder
 );
 
 export default router;
