@@ -824,16 +824,12 @@ export default function useCheckout() {
     );
 
     navigate(
-      `/order-confirmation/${order._id || order.id}`,
+  `/order-confirmation/${order._id || order.id}`,
 
-      {
-        replace: true,
-
-        state: {
-          order,
-        },
-      }
-    );
+  {
+    replace: true,
+  }
+);
   }
 
   // EXECUTE PLACEMENT REQUEST
