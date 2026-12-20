@@ -57,3 +57,32 @@ export function getOrderError(error) {
       "Unable to connect to the server. Check your connection and try again.",
   };
 }
+
+// Retrieve customer order history
+
+export async function getCustomerOrders(
+  params = {},
+  signal
+) {
+  const response = await api.get("/orders", {
+    params,
+    signal,
+  });
+
+  return response.data;
+}
+
+// Retrieve customer order statistics
+
+export async function getCustomerOrderSummary(
+  signal
+) {
+  const response = await api.get(
+    "/orders/summary",
+    {
+      signal,
+    }
+  );
+
+  return response.data;
+}
