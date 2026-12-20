@@ -14,6 +14,7 @@ import wishlistRoutes from "./routes/wishlistRoutes.js";
 import addressRoutes from "./routes/addressRoutes.js";
 import shippingRoutes from "./routes/shippingRoutes.js";
 import checkoutRoutes from "./routes/checkoutRoutes.js";
+import customerOrderRoutes from "./routes/customerOrderRoutes.js";
 
 dotenv.config();
 
@@ -88,7 +89,7 @@ app.use("/api/wishlist", wishlistRoutes);
 app.use("/api/addresses", addressRoutes);
 app.use("/api/shipping", shippingRoutes);
 app.use("/api/checkout", checkoutRoutes);
-
+app.use("/api/orders", customerOrderRoutes);
 
 // Route not found
 app.use((req, res) => {
