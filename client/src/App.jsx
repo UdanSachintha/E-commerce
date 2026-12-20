@@ -23,6 +23,8 @@ import Checkout from "./pages/customer/checkout";
 import Wishlist from "./pages/customer/Wishlist";
 import OrderConfirmation from
   "./pages/customer/OrderConfirmation";
+import Orders from "./pages/customer/Orders";
+
 // Admin pages
 import AdminDashboard from "./pages/admin/AdminDashboard";
 import AdminAnalytics from
@@ -201,14 +203,15 @@ export default function App() {
           />
 
           <Route
-  path="/order-confirmation/:id"
-  element={<OrderConfirmation />}
-/>
-
-          <Route
             path="/orders"
-            element={<ComingSoon title="My Orders" />}
+            element={<Orders />}
           />
+ 
+          <Route
+            path="/order-confirmation/:id"
+            element={<OrderConfirmation />}
+          />
+
 
           <Route
             path="/account"
