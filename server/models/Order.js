@@ -1050,14 +1050,17 @@ orderSchema.index(
 orderSchema.index({
   customer: 1,
   createdAt: -1,
+   _id: -1,
 });
 
 orderSchema.index({
+  customer: 1,
   orderStatus: 1,
   createdAt: -1,
 });
 
 orderSchema.index({
+  customer: 1,
   "payment.status": 1,
   createdAt: -1,
 });
@@ -1068,6 +1071,12 @@ orderSchema.index({
 
 orderSchema.index({
   createdAt: -1,
+});
+
+orderSchema.index({
+  customer: 1,
+  "totals.grandTotal": -1,
+  _id: -1,
 });
 
 // VIRTUAL FIELDS

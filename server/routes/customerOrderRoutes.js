@@ -6,32 +6,40 @@ import {
 } from "../middleware/authMiddleware.js";
 
 import {
+  getCustomerOrders,
+  getCustomerOrderSummary,
   getCustomerOrderById,
 } from "../controllers/customerOrderController.js";
 
 import {
+  validateCustomerOrderQuery,
   validateCustomerOrderId,
 } from "../middleware/customerOrderValidation.js";
 
 const router = express.Router();
 
-// DISABLE CACHING OF PRIVATE ORDER INFORMATION
-
-router.use((req, res, next) => {
-  res.set("Cache-Control", "private, no-store");
-
-  next();
-});
-
-// CUSTOMER AUTHENTICATION
+// All customer order routes are protected.
 
 router.use(protect);
 
-// CUSTOMER AUTHORIZATION
-
 router.use(authorize("customer"));
 
-// GET CUSTOMER ORDER DETAILS
+// GET /api/orders/summary
+
+router.get(
+  "/summary",
+  getCustomerOrderSummary
+);
+
+// GET /api/orders
+
+router.get(
+  "/",
+  validateCustomerOrderQuery,
+  getCustomerOrders
+);
+
+// GET /api/orders/:id
 
 router.get(
   "/:id",

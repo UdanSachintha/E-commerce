@@ -1,10 +1,285 @@
 import Order from "../models/Order.js";
 
-// FORMAT CUSTOMER ORDER RESPONSE
+import {
+  CUSTOMER_ORDER_STATUSES,
+} from "../middleware/customerOrderValidation.js";
 
-function formatCustomerOrder(order) {
+const ORDER_SELECT = [
+  "_id",
+  "orderNumber",
+  "customerSnapshot",
+  "items",
+  "deliveryAddress",
+  "shipping",
+  "totals",
+  "payment",
+  "orderStatus",
+  "statusHistory",
+  "currency",
+  "customerNote",
+  "cancellationReason",
+  "cancelledAt",
+  "returnedAt",
+  "createdAt",
+  "updatedAt",
+].join(" ");
+
+const SORT_OPTIONS = {
+  newest: {
+    createdAt: -1,
+    _id: -1,
+  },
+
+  oldest: {
+    createdAt: 1,
+    _id: 1,
+  },
+
+  "amount-high": {
+    "totals.grandTotal": -1,
+    _id: -1,
+  },
+
+  "amount-low": {
+    "totals.grandTotal": 1,
+    _id: 1,
+  },
+};
+
+// Prevent user input from being interpreted
+// as a regular expression.
+
+function escapeRegex(value) {
+  return value.replace(
+    /[.*+?^${}()|[\]\\]/g,
+    "\\$&"
+  );
+}
+
+// Prevent customer-specific data from
+// being stored in shared HTTP caches.
+
+function setPrivateHeaders(res) {
+  res.set(
+    "Cache-Control",
+    "private, no-store"
+  );
+
+  res.vary("Cookie");
+}
+
+// Format historical order items
+
+function formatOrderItem(item) {
+  const productId =
+    item.productId ?? item.product;
+
   return {
-    _id: order._id,
+    _id: item._id
+      ? String(item._id)
+      : null,
+
+    productId: productId
+      ? String(productId)
+      : null,
+
+    name: item.name,
+
+    slug: item.slug || "",
+
+    sku: item.sku || "",
+
+    image: item.image || "",
+
+    categoryName:
+      item.categoryName || "",
+
+    price: item.price,
+
+    salePrice:
+      item.salePrice ?? null,
+
+    unitPrice: item.unitPrice,
+
+    quantity: item.quantity,
+
+    originalSubtotal:
+      item.originalSubtotal,
+
+    discount: item.discount ?? 0,
+
+    subtotal: item.subtotal,
+  };
+}
+
+// Format delivery address snapshot
+
+function formatDeliveryAddress(address) {
+  if (!address) {
+    return null;
+  }
+
+  return {
+    fullName: address.fullName,
+
+    phone: address.phone,
+
+    alternativePhone:
+      address.alternativePhone || "",
+
+    addressLine1:
+      address.addressLine1,
+
+    addressLine2:
+      address.addressLine2 || "",
+
+    city: address.city,
+
+    district: address.district,
+
+    province: address.province,
+
+    postalCode: address.postalCode,
+
+    country: address.country,
+
+    deliveryInstructions:
+      address.deliveryInstructions || "",
+  };
+}
+
+// Format shipping information
+
+function formatShipping(order) {
+  const shipping = order.shipping || {};
+
+  const charge =
+    shipping.charge ??
+    shipping.deliveryCharge ??
+    order.totals?.shippingCharge ??
+    0;
+
+  return {
+    method:
+      shipping.method || "standard",
+
+    charge,
+
+    deliveryCharge: charge,
+
+    estimatedDeliveryDays:
+      shipping.estimatedDeliveryDays ?? null,
+
+    estimatedDeliveryDate:
+      shipping.estimatedDeliveryDate ?? null,
+
+    carrier:
+      shipping.carrier || "",
+
+    trackingNumber:
+      shipping.trackingNumber || "",
+
+    shippedAt:
+      shipping.shippedAt ?? null,
+
+    deliveredAt:
+      shipping.deliveredAt ?? null,
+  };
+}
+
+// Format payment information
+
+function formatPayment(order) {
+  const payment = order.payment || {};
+
+  const grandTotal =
+    order.totals?.grandTotal ?? 0;
+
+  const amountPaid =
+    payment.amountPaid ?? 0;
+
+  const refundedAmount =
+    payment.refundedAmount ?? 0;
+
+  const isClosed = [
+    "cancelled",
+    "returned",
+  ].includes(order.orderStatus);
+
+  const amountDue =
+    isClosed ||
+    payment.status === "paid" ||
+    payment.status === "refunded"
+      ? 0
+      : Math.max(
+          0,
+          Math.round(
+            (grandTotal - amountPaid) * 100
+          ) / 100
+        );
+
+  return {
+    method: payment.method,
+
+    status: payment.status,
+
+    amountPaid,
+
+    refundedAmount,
+
+    amountDue,
+
+    paidAt:
+      payment.paidAt ?? null,
+
+    refundedAt:
+      payment.refundedAt ?? null,
+  };
+}
+
+// Format order totals
+
+function formatTotals(totals = {}) {
+  return {
+    originalSubtotal:
+      totals.originalSubtotal ?? 0,
+
+    productDiscount:
+      totals.productDiscount ?? 0,
+
+    subtotal:
+      totals.subtotal ?? 0,
+
+    couponDiscount:
+      totals.couponDiscount ?? 0,
+
+    totalDiscount:
+      totals.totalDiscount ?? 0,
+
+    shippingCharge:
+      totals.shippingCharge ?? 0,
+
+    tax: totals.tax ?? 0,
+
+    grandTotal:
+      totals.grandTotal ?? 0,
+
+    totalItems:
+      totals.totalItems ?? 0,
+
+    totalQuantity:
+      totals.totalQuantity ?? 0,
+  };
+}
+
+// Common customer-facing order response
+
+function formatCustomerOrder(
+  order,
+  includeDetails = false
+) {
+  const result = {
+    _id: String(order._id),
 
     orderNumber: order.orderNumber,
 
@@ -12,167 +287,417 @@ function formatCustomerOrder(order) {
 
     currency: order.currency || "LKR",
 
-    items: (order.items || []).map((item) => ({
-      productId: item.product ?? item.productId,
+    items: (order.items || []).map(
+      formatOrderItem
+    ),
 
-      name: item.name,
+    totals: formatTotals(order.totals),
 
-      slug: item.slug,
+    shipping: formatShipping(order),
 
-      sku: item.sku,
-
-      image:
-        typeof item.image === "string"
-          ? item.image
-          : item.image?.url || "",
-
-      quantity: item.quantity,
-
-      price: item.price,
-
-      salePrice: item.salePrice,
-
-      unitPrice: item.unitPrice,
-
-      originalSubtotal: item.originalSubtotal,
-
-      discount: item.discount,
-
-      subtotal: item.subtotal,
-    })),
-
-    deliveryAddress: order.deliveryAddress
-      ? {
-          label: order.deliveryAddress.label,
-
-          fullName:
-            order.deliveryAddress.fullName ||
-            order.deliveryAddress.recipientName,
-
-          phone:
-            order.deliveryAddress.phone ||
-            order.deliveryAddress.phoneNumber,
-
-          addressLine1:
-            order.deliveryAddress.addressLine1,
-
-          addressLine2:
-            order.deliveryAddress.addressLine2,
-
-          city: order.deliveryAddress.city,
-
-          district: order.deliveryAddress.district,
-
-          province: order.deliveryAddress.province,
-
-          postalCode: order.deliveryAddress.postalCode,
-
-          country: order.deliveryAddress.country,
-        }
-      : null,
-
-    shipping: order.shipping
-      ? {
-          method: order.shipping.method,
-
-          deliveryCharge:
-            order.shipping.charge ??
-            order.shipping.deliveryCharge ??
-            order.shipping.shippingCharge ??
-            order.totals?.shippingCharge,
-
-          estimatedDeliveryDays:
-            order.shipping.estimatedDeliveryDays ??
-            order.shipping.estimatedDays,
-
-          estimatedDeliveryDate:
-            order.shipping.estimatedDeliveryDate ??
-            order.shipping.estimatedDeliveryAt,
-
-          isFreeDelivery:
-            order.shipping.isFreeDelivery ??
-            (order.totals?.shippingCharge === 0),
-        }
-      : null,
-
-    totals: order.totals
-      ? {
-          originalSubtotal:
-            order.totals.originalSubtotal,
-
-          productDiscount:
-            order.totals.productDiscount,
-
-          subtotal: order.totals.subtotal,
-
-          couponDiscount:
-            order.totals.couponDiscount,
-
-          shippingCharge:
-            order.totals.shippingCharge,
-
-          tax: order.totals.tax,
-
-          totalDiscount:
-            order.totals.totalDiscount,
-
-          grandTotal:
-            order.totals.grandTotal,
-        }
-      : null,
-
-    payment: order.payment
-      ? {
-          method: order.payment.method,
-
-          status: order.payment.status,
-
-          paidAt: order.payment.paidAt,
-        }
-      : null,
+    payment: formatPayment(order),
 
     createdAt: order.createdAt,
 
     updatedAt: order.updatedAt,
 
-    cancelledAt: order.cancelledAt,
+    cancelledAt:
+      order.cancelledAt ?? null,
 
-    deliveredAt: order.deliveredAt,
+    returnedAt:
+      order.returnedAt ?? null,
   };
+
+  if (includeDetails) {
+    result.customerSnapshot =
+      order.customerSnapshot
+        ? {
+            fullName:
+              order.customerSnapshot.fullName,
+
+            email:
+              order.customerSnapshot.email,
+
+            phone:
+              order.customerSnapshot.phone,
+          }
+        : null;
+
+    result.deliveryAddress =
+      formatDeliveryAddress(
+        order.deliveryAddress
+      );
+
+    result.statusHistory = (
+      order.statusHistory || []
+    ).map((entry) => ({
+      status: entry.status,
+
+      changedAt: entry.changedAt,
+    }));
+
+    result.customerNote =
+      order.customerNote || "";
+  }
+
+  return result;
 }
 
-// GET CUSTOMER ORDER DETAILS
-// GET /api/orders/:id
-// ACCESS: CUSTOMER ONLY
+// Create customer-specific MongoDB filters
 
-export async function getCustomerOrderById(req, res) {
+function buildOrderFilter(
+  customerId,
+  query
+) {
+  const filter = {
+    customer: customerId,
+  };
+
+  if (query.status !== "all") {
+    filter.orderStatus = query.status;
+  }
+
+  if (query.paymentStatus !== "all") {
+    filter["payment.status"] =
+      query.paymentStatus;
+  }
+
+  if (query.search) {
+    const searchPattern = new RegExp(
+      escapeRegex(query.search),
+      "i"
+    );
+
+    filter.$or = [
+      {
+        orderNumber: searchPattern,
+      },
+      {
+        "items.name": searchPattern,
+      },
+      {
+        "items.sku": searchPattern,
+      },
+    ];
+  }
+
+  return filter;
+}
+
+// GET /api/orders
+// Retrieve authenticated customer's orders
+
+export async function getCustomerOrders(
+  req,
+  res,
+  next
+) {
   try {
-    const customerId = req.user._id;
+    setPrivateHeaders(res);
 
-    const orderId = req.params.id;
+    const query = req.validatedOrderQuery;
+
+    const {
+      page,
+      limit,
+      sort,
+    } = query;
+
+    const filter = buildOrderFilter(
+      req.user._id,
+      query
+    );
+
+    const skip = (page - 1) * limit;
+
+    const [orders, total] =
+      await Promise.all([
+        Order.find(filter)
+          .select(ORDER_SELECT)
+          .sort(SORT_OPTIONS[sort])
+          .skip(skip)
+          .limit(limit)
+          .lean(),
+
+        Order.countDocuments(filter),
+      ]);
+
+    const totalPages = Math.ceil(
+      total / limit
+    );
+
+    return res.status(200).json({
+      success: true,
+
+      orders: orders.map((order) =>
+        formatCustomerOrder(order)
+      ),
+
+      pagination: {
+        page,
+
+        limit,
+
+        total,
+
+        totalPages,
+
+        hasNextPage:
+          page < totalPages,
+
+        hasPreviousPage:
+          totalPages > 0 && page > 1,
+      },
+
+      filters: {
+        search: query.search,
+
+        status: query.status,
+
+        paymentStatus:
+          query.paymentStatus,
+
+        sort: query.sort,
+      },
+    });
+  } catch (error) {
+    next(error);
+  }
+}
+
+// GET /api/orders/summary
+// Retrieve customer order statistics
+
+export async function getCustomerOrderSummary(
+  req,
+  res,
+  next
+) {
+  try {
+    setPrivateHeaders(res);
+
+    const [result] = await Order.aggregate([
+      {
+        $match: {
+          customer: req.user._id,
+        },
+      },
+
+      {
+        $facet: {
+          statusCounts: [
+            {
+              $group: {
+                _id: "$orderStatus",
+
+                count: {
+                  $sum: 1,
+                },
+              },
+            },
+          ],
+
+          totals: [
+            {
+              $group: {
+                _id: null,
+
+                totalOrders: {
+                  $sum: 1,
+                },
+
+                activeOrders: {
+                  $sum: {
+                    $cond: [
+                      {
+                        $in: [
+                          "$orderStatus",
+                          [
+                            "pending",
+                            "confirmed",
+                            "processing",
+                            "shipped",
+                          ],
+                        ],
+                      },
+                      1,
+                      0,
+                    ],
+                  },
+                },
+
+                completedOrders: {
+                  $sum: {
+                    $cond: [
+                      {
+                        $eq: [
+                          "$orderStatus",
+                          "delivered",
+                        ],
+                      },
+                      1,
+                      0,
+                    ],
+                  },
+                },
+
+                totalSpent: {
+                  $sum: {
+                    $cond: [
+                      {
+                        $eq: [
+                          "$payment.status",
+                          "paid",
+                        ],
+                      },
+
+                      {
+                        $max: [
+                          0,
+
+                          {
+                            $subtract: [
+                              {
+                                $ifNull: [
+                                  "$payment.amountPaid",
+                                  "$totals.grandTotal",
+                                ],
+                              },
+
+                              {
+                                $ifNull: [
+                                  "$payment.refundedAmount",
+                                  0,
+                                ],
+                              },
+                            ],
+                          },
+                        ],
+                      },
+
+                      0,
+                    ],
+                  },
+                },
+
+                pendingPaymentOrders: {
+                  $sum: {
+                    $cond: [
+                      {
+                        $and: [
+                          {
+                            $eq: [
+                              "$payment.status",
+                              "pending",
+                            ],
+                          },
+
+                          {
+                            $not: [
+                              {
+                                $in: [
+                                  "$orderStatus",
+                                  [
+                                    "cancelled",
+                                    "returned",
+                                  ],
+                                ],
+                              },
+                            ],
+                          },
+                        ],
+                      },
+
+                      1,
+
+                      0,
+                    ],
+                  },
+                },
+              },
+            },
+          ],
+        },
+      },
+    ]);
+
+    const statusCounts =
+      Object.fromEntries(
+        CUSTOMER_ORDER_STATUSES.map(
+          (status) => [status, 0]
+        )
+      );
+
+    for (const entry of
+      result?.statusCounts || []) {
+      if (
+        Object.hasOwn(
+          statusCounts,
+          entry._id
+        )
+      ) {
+        statusCounts[entry._id] =
+          entry.count;
+      }
+    }
+
+    const totals =
+      result?.totals?.[0] || {};
+
+    return res.status(200).json({
+      success: true,
+
+      summary: {
+        totalOrders:
+          totals.totalOrders ?? 0,
+
+        activeOrders:
+          totals.activeOrders ?? 0,
+
+        completedOrders:
+          totals.completedOrders ?? 0,
+
+        cancelledOrders:
+          statusCounts.cancelled,
+
+        returnedOrders:
+          statusCounts.returned,
+
+        pendingPaymentOrders:
+          totals.pendingPaymentOrders ?? 0,
+
+        totalSpent:
+          Math.round(
+            (totals.totalSpent ?? 0) * 100
+          ) / 100,
+
+        currency: "LKR",
+
+        statusCounts,
+      },
+    });
+  } catch (error) {
+    next(error);
+  }
+}
+
+// GET /api/orders/:id
+// Existing order details API
+
+export async function getCustomerOrderById(
+  req,
+  res,
+  next
+) {
+  try {
+    setPrivateHeaders(res);
 
     const order = await Order.findOne({
-      _id: orderId,
+      _id: req.params.id,
 
-      customer: customerId,
+      customer: req.user._id,
     })
-      .select(
-        [
-          "_id",
-          "orderNumber",
-          "orderStatus",
-          "currency",
-          "items",
-          "deliveryAddress",
-          "shipping",
-          "totals",
-          "payment",
-          "createdAt",
-          "updatedAt",
-          "cancelledAt",
-          "deliveredAt",
-        ].join(" ")
-      )
+      .select(ORDER_SELECT)
       .lean();
 
     if (!order) {
@@ -184,27 +709,15 @@ export async function getCustomerOrderById(req, res) {
         message: "Order not found.",
       });
     }
-
-    res.set("Cache-Control", "private, no-store");
-
     return res.status(200).json({
       success: true,
 
-      order: formatCustomerOrder(order),
+      order: formatCustomerOrder(
+        order,
+        true
+      ),
     });
   } catch (error) {
-    console.error(
-      "Get customer order error:",
-      error.name
-    );
-
-    return res.status(500).json({
-      success: false,
-
-      code: "ORDER_FETCH_FAILED",
-
-      message:
-        "Unable to retrieve your order. Please try again.",
-    });
+    next(error);
   }
 }
