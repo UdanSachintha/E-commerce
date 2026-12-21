@@ -1,4 +1,3 @@
-
 import express from "express";
 
 import {
@@ -12,23 +11,65 @@ import {
   validateProductSlug,
 } from "../middleware/productValidation.js";
 
+import {
+  getPublicProductReviews,
+  getPublicReviewSummary,
+} from "../controllers/reviewController.js";
+
+import {
+  validateReviewProductId,
+  validatePublicReviewQuery,
+} from "../middleware/reviewValidation.js";
+
 const router = express.Router();
+
+// Product catalogue
 
 router.get(
   "/",
+
   validateProductQuery,
+
   getPublicProducts
 );
 
+// Featured products
+
 router.get(
   "/featured",
-  validateProductQuery,
+
   getFeaturedProducts
 );
 
+// Product rating summary
+
+router.get(
+  "/:productId/reviews/summary",
+
+  validateReviewProductId,
+
+  getPublicReviewSummary
+);
+
+// Public product reviews
+
+router.get(
+  "/:productId/reviews",
+
+  validateReviewProductId,
+
+  validatePublicReviewQuery,
+
+  getPublicProductReviews
+);
+
+// Product details by slug
+
 router.get(
   "/:slug",
+
   validateProductSlug,
+
   getPublicProduct
 );
 
