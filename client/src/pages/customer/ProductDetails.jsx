@@ -1,4 +1,4 @@
-import { Minus, Plus, ArrowLeft, ArrowRight, PackageSearch, ChevronLeft, ChevronRight, Maximize2, X, ShoppingBag, Truck, ShieldCheck, PackageCheck, Check, MessageSquare, LoaderCircle, CheckCircle2 } from "lucide-react";
+import { Minus, Plus, ArrowLeft, ArrowRight, PackageSearch, ChevronLeft, ChevronRight, Maximize2, X, ShoppingBag, Truck, ShieldCheck, PackageCheck, Check, LoaderCircle, CheckCircle2 } from "lucide-react";
 import { useEffect, useState } from "react";
 import { Link, useParams, useNavigate } from "react-router-dom";
 import { motion, useReducedMotion } from "framer-motion";
@@ -10,6 +10,10 @@ import useCart from "../../hooks/useCart";
 import useAuth from "../../hooks/useAuth";
 import usePublicProducts from "../../hooks/usePublicProducts";
 import WishlistButton from "../../components/common/WishlistButton";
+
+import useProductReviews from "../../hooks/useProductReviews";
+
+import ProductReviews from "../../components/account/ProductReviews";
 
 export default function ProductDetails() {
   const { id } = useParams();
@@ -27,6 +31,10 @@ export default function ProductDetails() {
       item.slug === id ||
       String(item._id) === id
   );
+
+  const reviewState = useProductReviews(
+  product?._id
+);
 
   // Scroll to the top when the product changes
 
@@ -208,6 +216,7 @@ export default function ProductDetails() {
       <ProductDetailsTabs
         key={`tabs-${id}`}
         product={completeProduct}
+        reviewState={reviewState}
       />
 
       {/* Related product recommendations */}
@@ -1011,6 +1020,7 @@ const tabs = [
 ];
 function ProductDetailsTabs({
   product,
+  reviewState,
 }) {
   const [activeTab, setActiveTab] =
     useState("Description");
@@ -1204,37 +1214,9 @@ function ProductDetailsTabs({
         {/* Reviews */}
 
         {activeTab === "Reviews" && (
-
-          <div className="flex flex-col
-            items-center justify-center
-            py-6 text-center">
-
-            <div className="mb-5 flex
-              h-16 w-16 items-center
-              justify-center rounded-full
-              bg-soft-green">
-
-              <MessageSquare
-                size={28}
-                className="text-primary"
-              />
-
-            </div>
-
-            <h2 className="font-serif text-2xl
-              text-heading">
-              No reviews yet
-            </h2>
-
-            <p className="mt-3 max-w-md
-              text-sm leading-7 text-muted">
-              Customer reviews and ratings
-              will appear here once the
-              review feature is available.
-            </p>
-
-          </div>
-
+          <ProductReviews
+            reviewState={reviewState}
+          />
         )}
 
       </div>
