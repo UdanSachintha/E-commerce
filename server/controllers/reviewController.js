@@ -2,6 +2,9 @@
 import Review from "../models/Review.js";
 import Product from "../models/Product.js";
 import User from "../models/user.js";
+import {
+  moderateReview,
+} from "../services/reviewService.js";
 
 import {
   httpError,
@@ -150,46 +153,39 @@ export async function getReviewStats(req, res) {
 
 export async function updateReviewStatus(
   req,
-  res
+  res,
+  next
 ) {
-  allowFields(req.body, [
-    "status",
-    "moderationNote",
-  ]);
+  try {
+    const {
+      status,
+      reason,
+    } = req.body;
 
-  const status = validateEnum(
-    req.body.status,
-    ["pending", "approved", "rejected"],
-    "review status"
-  );
+    const review = await moderateReview({
+      adminId: req.user._id,
 
-  const moderationNote = validateText(
-    req.body.moderationNote ?? "",
-    "moderation note",
-    500,
-    status === "rejected"
-  );
+      reviewId: req.params.id,
 
-  const review = await Review.findById(
-    validateId(req.params.id)
-  );
+      status,
 
-  if (!review) {
-    throw httpError(404, "Review not found.");
+      reason:
+        reason ??
+        req.body.rejectionReason ??
+        "",
+    });
+
+    return res.status(200).json({
+      success: true,
+
+      message:
+        "Review status updated successfully.",
+
+      review,
+    });
+  } catch (error) {
+    return next(error);
   }
-
-  review.status = status;
-  review.moderationNote = moderationNote;
-  review.moderatedBy = req.user._id;
-  review.moderatedAt = new Date();
-
-  await review.save();
-
-  res.json({
-    success: true,
-    message: "Review status updated successfully.",
-    review,
-  });
 }
 
 export async function deleteReview(req, res) {

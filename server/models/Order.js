@@ -1053,11 +1053,17 @@ orderSchema.index({
    _id: -1,
 });
 
-orderSchema.index({
-  customer: 1,
-  orderStatus: 1,
-  createdAt: -1,
-});
+orderSchema.index(
+  {
+    customer: 1,
+    orderStatus: 1,
+    "items.product": 1,
+    "shipping.deliveredAt": -1,
+  },
+  {
+    name: "verified_purchase_lookup",
+  }
+);
 
 orderSchema.index({
   customer: 1,
