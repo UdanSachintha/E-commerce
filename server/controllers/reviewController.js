@@ -6,6 +6,12 @@ import Category from "../models/Category.js";
 
 import {
   moderateReview,
+  getProductRatingSummary,
+  getReviewEligibility,
+  getOwnedReview,
+  createCustomerReview,
+  updateCustomerReview,
+  deleteCustomerReview,
 } from "../services/reviewService.js";
 
 import {
@@ -964,23 +970,4 @@ export async function updateReviewStatus(
   } catch (error) {
     return next(error);
   }
-}
-
-export async function deleteReview(req, res) {
-  const review = await Review.findOneAndDelete({
-    _id: validateId(req.params.id),
-    status: "rejected",
-  });
-
-  if (!review) {
-    throw httpError(
-      409,
-      "Only rejected reviews can be deleted."
-    );
-  }
-
-  res.json({
-    success: true,
-    message: "Review deleted successfully.",
-  });
 }

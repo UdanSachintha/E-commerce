@@ -9,7 +9,6 @@ import {
 
 import {
   ShoppingBag,
-  Heart,
   Package,
   LoaderCircle,
   CheckCircle2,
@@ -34,8 +33,6 @@ function formatCurrency(value) {
 
 export default function ShopProductCard({
   product,
-  onWishlist,
-  isWishlisted = false,
 }) {
   const navigate = useNavigate();
 
@@ -148,22 +145,6 @@ export default function ShopProductCard({
     await addToCart(productId, 1);
   }
 
-  function handleWishlist() {
-    if (!user) {
-      navigate("/login");
-
-      return;
-    }
-
-    if (onWishlist) {
-      onWishlist(productId);
-    } else {
-      toast(
-        "Wishlist management will be available in the next stage."
-      );
-    }
-  }
-
   return (
     <article
       className="group flex h-full
@@ -224,25 +205,10 @@ export default function ShopProductCard({
 
         {/* WISHLIST */}
 
-        <button
-          type="button"
-          aria-label={
-            isWishlisted
-              ? "Remove from wishlist"
-              : "Add to wishlist"
-          }
-          onClick={handleWishlist}
-          className="absolute right-3 top-3
-            flex h-9 w-9 items-center
-            justify-center rounded-full
-            bg-white shadow-sm
-            hover:bg-[#E8EEE5]"
-        >
-          <WishlistButton
-  productId={product._id || product.id}
-  className="absolute right-3 top-3 z-10"
-/>
-        </button>
+        <WishlistButton
+          productId={productId}
+          className="absolute right-3 top-3 z-10 h-9 w-9"
+        />
 
         {/* OUT OF STOCK */}
 
