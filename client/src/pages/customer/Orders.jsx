@@ -823,7 +823,7 @@ function OrderCard({
 
         <div className="mt-5 flex justify-end">
           <Link
-            to={`/orders/${order._id}/confirmation`}
+            to={`/order-confirmation/${order._id}`}
             state={{ returnTo }}
             className={
               PRIMARY_BUTTON +

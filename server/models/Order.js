@@ -1316,10 +1316,12 @@ orderSchema.pre("validate", function () {
 
   if (this.inventory) {
     const {
-      status,
+      deducted,
+      restored,
       deductedAt,
       restoredAt,
     } = this.inventory;
+    const status = restored ? "restored" : deducted ? "deducted" : "not-deducted";
 
     if (
       status === "not-deducted" &&

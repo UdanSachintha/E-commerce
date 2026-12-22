@@ -15,6 +15,10 @@ import {
   REVIEW_SORT_OPTIONS,
 } from "../../hooks/useProductReviews";
 
+import {
+  CustomerReviewPanel,
+} from "./ReviewFormModal";
+
 const PANEL_CLASS =
   "rounded-2xl border border-[#DCDDD7] bg-white";
 
@@ -827,6 +831,9 @@ function ReviewPagination({
 
 export default function ProductReviews({
   reviewState,
+  customerReviewState,
+  product,
+  customerId,
 }) {
   const {
     summary,
@@ -909,6 +916,16 @@ export default function ProductReviews({
           onSelectRating={setRating}
         />
       ) : null}
+
+      {/* CUSTOMER REVIEW MANAGEMENT */}
+
+{customerReviewState && product && (
+  <CustomerReviewPanel
+    key={`${customerId || "guest"}:${product._id}`}
+    product={product}
+    customerReviewState={customerReviewState}
+  />
+)}
 
       {/* REVIEW FILTERS */}
 

@@ -61,7 +61,7 @@ export async function getOrders(req, res) {
     req.query.status &&
     req.query.status !== "all"
   ) {
-    filter.status = validateEnum(
+    filter.orderStatus = validateEnum(
       req.query.status,
       ORDER_STATUSES,
       "order status"
@@ -96,7 +96,7 @@ export async function getOrderStats(req, res) {
   const groups = await Order.aggregate([
     {
       $group: {
-        _id: "$status",
+        _id: "$orderStatus",
         count: { $sum: 1 },
       },
     },

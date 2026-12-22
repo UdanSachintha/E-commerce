@@ -76,6 +76,7 @@ export function validateOrderStatusUpdate(
   const allowedFields = [
     "status",
     "reason",
+    "trackingNumber",
   ];
 
   for (const field of Object.keys(body)) {
@@ -91,7 +92,15 @@ export function validateOrderStatusUpdate(
   const {
     status,
     reason,
+    trackingNumber,
   } = body;
+
+  if (trackingNumber !== undefined && (
+    status !== "shipped" || typeof trackingNumber !== "string" ||
+    !trackingNumber.trim() || trackingNumber.length > 100
+  )) {
+    errors.push({ field: "trackingNumber", message: "Invalid tracking number." });
+  }
 
   if (!VALID_STATUSES.includes(status)) {
     errors.push({
@@ -145,6 +154,7 @@ export function validateOrderStatusUpdate(
 
   req.validatedOrderUpdate = {
     status,
+    trackingNumber: trackingNumber?.trim(),
 
     reason:
       typeof reason === "string"
@@ -161,6 +171,7 @@ export async function executeOrderStatusUpdate({
   orderId,
   nextStatus,
   reason,
+  trackingNumber,
   actorId,
 }) {
   const session =
@@ -247,8 +258,14 @@ export async function executeOrderStatusUpdate({
 
         // UPDATE STATUS
 
-        order.orderStatus =
-          nextStatus;
+        if (nextStatus === "shipped" && trackingNumber) {
+          order.shipping.trackingNumber = trackingNumber;
+        }
+        order.transitionStatus(nextStatus, {
+          actor: "admin",
+          changedBy: actorId,
+          note: reason,
+        });
 
         const dateField =
           STATUS_DATE_FIELDS[nextStatus];
@@ -300,6 +317,7 @@ export async function updateOrderStatus(
     const {
       status,
       reason,
+      trackingNumber,
     } = req.validatedOrderUpdate;
 
     const result =
@@ -307,6 +325,7 @@ export async function updateOrderStatus(
         orderId: req.params.id,
 
         nextStatus: status,
+        trackingNumber,
 
         reason,
 
