@@ -11,6 +11,7 @@ import Order from "../models/Order.js";
 import StockMovement from "../models/StockMovement.js";
 import { buildCheckoutData } from "../controllers/checkoutController.js";
 import { executeOrderPlacement } from "../controllers/orderPlacementController.js";
+import { executeOrderStatusUpdate, validateOrderStatusUpdate } from "../controllers/orderLifecycleController.js";
 import { generateCheckoutToken, generateIdempotencyKey } from "../utils/checkoutUtils.js";
 
 function query(data) {
@@ -80,4 +81,24 @@ test("COD checkout validates the order and stock movement and replays safely", a
   assert.equal((await executeOrderPlacement(request)).replayed, true);
   assert.equal(Product.findOneAndUpdate.mock.callCount(), 1);
   assert.equal(Cart.updateOne.mock.callCount(), 1);
+
+  await t.test("admin can advance a pending order through delivery", async () => {
+    t.mock.method(Order, "findById", () => query(order));
+    const actorId = new mongoose.Types.ObjectId();
+    for (const status of ["confirmed", "processing", "shipped", "delivered"]) {
+      const body = { status, reason: "Admin update" };
+      if (status === "shipped") body.trackingNumber = "TEST-123";
+      const req = { params: { id: order.id }, body };
+      validateOrderStatusUpdate(req, {}, () => {});
+      await executeOrderStatusUpdate({
+        orderId: order.id, actorId, nextStatus: status,
+        reason: req.validatedOrderUpdate.reason,
+        trackingNumber: req.validatedOrderUpdate.trackingNumber,
+      });
+      assert.equal(order.orderStatus, status);
+      assert.equal(order.statusHistory.at(-1).status, status);
+    }
+    assert.equal(order.shipping.trackingNumber, "TEST-123");
+    assert.ok(order.shipping.deliveredAt);
+  });
 });
