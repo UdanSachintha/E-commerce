@@ -1,6 +1,6 @@
 import api from "./api";
 
-// GET PUBLIC PRODUCT REVIEWS
+// PUBLIC PRODUCT REVIEWS
 
 export async function getPublicProductReviews(
   productId,
@@ -9,16 +9,13 @@ export async function getPublicProductReviews(
 ) {
   const response = await api.get(
     `/products/${encodeURIComponent(productId)}/reviews`,
-    {
-      params,
-      signal,
-    }
+    { params, signal }
   );
 
   return response.data;
 }
 
-// GET PRODUCT RATING SUMMARY
+// PRODUCT RATING SUMMARY
 
 export async function getProductRatingSummary(
   productId,
@@ -26,61 +23,141 @@ export async function getProductRatingSummary(
 ) {
   const response = await api.get(
     `/products/${encodeURIComponent(productId)}/reviews/summary`,
-    {
-      signal,
-    }
+    { signal }
   );
 
   return response.data;
 }
 
-// REVIEW API ERROR HANDLING
+// REVIEW ELIGIBILITY
+
+export async function getReviewEligibility(
+  productId,
+  signal
+) {
+  const response = await api.get(
+    `/reviews/eligibility/${encodeURIComponent(productId)}`,
+    { signal }
+  );
+
+  return response.data;
+}
+
+// CUSTOMER REVIEW HISTORY
+
+export async function getCustomerReviews(
+  params = {},
+  signal
+) {
+  const response = await api.get("/reviews/me", {
+    params,
+    signal,
+  });
+
+  return response.data;
+}
+
+// CUSTOMER REVIEW DETAILS
+
+export async function getCustomerReview(
+  reviewId,
+  signal
+) {
+  const response = await api.get(
+    `/reviews/${encodeURIComponent(reviewId)}`,
+    { signal }
+  );
+
+  return response.data;
+}
+
+// CREATE REVIEW
+
+export async function createReview(data) {
+  const response = await api.post(
+    "/reviews",
+    data
+  );
+
+  return response.data;
+}
+
+// UPDATE REVIEW
+
+export async function updateReview(
+  reviewId,
+  data
+) {
+  const response = await api.patch(
+    `/reviews/${encodeURIComponent(reviewId)}`,
+    data
+  );
+
+  return response.data;
+}
+
+// DELETE REVIEW
+
+export async function deleteReview(reviewId) {
+  const response = await api.delete(
+    `/reviews/${encodeURIComponent(reviewId)}`
+  );
+
+  return response.data;
+}
+
+// API ERROR HANDLING
 
 export function getReviewError(error) {
   const status = error.response?.status;
 
-  const code = error.response?.data?.code;
+  const data = error.response?.data;
 
-  if (status === 404) {
-    return {
-      status,
-      code,
-      message: "This product is no longer available.",
-      retryable: false,
-    };
-  }
+  const code = data?.code;
 
-  if (status === 400) {
-    return {
-      status,
-      code,
-      message: "Invalid review request.",
-      retryable: false,
-    };
-  }
+  const messages = {
+    400: "Please check the submitted review details.",
+    401: "Your session has expired. Please sign in again.",
+    403: "You are not permitted to perform this review action.",
+    404: "The requested product or review is no longer available.",
+    409: "A review conflict occurred. Please refresh your review details.",
+    422: "Please correct the review validation errors.",
+    429: "Too many requests. Please try again shortly.",
+  };
 
-  if (status === 429) {
-    return {
-      status,
-      code,
-      message: "Too many requests. Please try again shortly.",
-      retryable: true,
-    };
-  }
+  const serverMessage =
+    typeof data?.message === "string"
+      ? data.message
+      : null;
 
   if (!error.response) {
     return {
       status: null,
       code: "NETWORK_ERROR",
-      message: "Unable to connect. Please check your internet connection.",
+      message:
+        "Unable to confirm the request. Please check your connection.",
       retryable: true,
+      uncertain: true,
     };
   }
 
   return {
     status,
     code: code || "REVIEW_REQUEST_FAILED",
-    message: "Unable to load reviews. Please try again.",
-    retryable: true,
+
+    message:
+      status < 500
+        ? serverMessage ||
+          messages[status] ||
+          "Unable to complete the review request."
+        : "Something went wrong. Please try again.",
+
+    errors: data?.errors || [],
+
+    retryable:
+      status === 429 ||
+      status >= 500,
+
+    uncertain: status >= 500,
   };
 }
