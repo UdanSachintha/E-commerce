@@ -73,8 +73,10 @@ function OrderDetails({
     const success = await management.execute(() =>
       updateOrderStatus(id, {
         status,
-        note,
-        trackingNumber,
+        reason: note.trim(),
+        ...(status === "shipped" && trackingNumber.trim()
+          ? { trackingNumber: trackingNumber.trim() }
+          : {}),
       })
     );
 
@@ -131,7 +133,7 @@ function OrderDetails({
             </h3>
 
             <div className="mt-3 flex gap-2">
-              <StatusBadge status={order.status} />
+              <StatusBadge status={order.orderStatus} />
 
               <StatusBadge status={order.paymentStatus} />
             </div>
@@ -155,16 +157,16 @@ function OrderDetails({
             </h3>
 
             <div className="space-y-1 text-sm text-gray-600">
-              <p>{order.shippingAddress?.fullName}</p>
-              <p>{order.shippingAddress?.phone}</p>
-              <p>{order.shippingAddress?.address}</p>
+              <p>{order.deliveryAddress?.fullName}</p>
+              <p>{order.deliveryAddress?.phone}</p>
+              <p>{order.deliveryAddress?.addressLine1}</p>
 
               <p>
-                {order.shippingAddress?.city},{" "}
-                {order.shippingAddress?.postalCode}
+                {order.deliveryAddress?.city},{" "}
+                {order.deliveryAddress?.postalCode}
               </p>
 
-              <p>{order.shippingAddress?.country}</p>
+              <p>{order.deliveryAddress?.country}</p>
             </div>
           </section>
 
@@ -187,7 +189,7 @@ function OrderDetails({
                   </div>
 
                   <p>
-                    {money(item.price * item.quantity)}
+                    {money(item.subtotal)}
                   </p>
                 </div>
               ))}
@@ -196,22 +198,22 @@ function OrderDetails({
             <div className="mt-4 space-y-2 text-sm">
               <div className="flex justify-between">
                 <span>Subtotal</span>
-                <span>{money(order.subtotal)}</span>
+                <span>{money(order.totals.originalSubtotal)}</span>
               </div>
 
               <div className="flex justify-between">
                 <span>Delivery</span>
-                <span>{money(order.deliveryCharge)}</span>
+                <span>{money(order.totals.shippingCharge)}</span>
               </div>
 
               <div className="flex justify-between">
                 <span>Discount</span>
-                <span>-{money(order.discount)}</span>
+                <span>-{money(order.totals.totalDiscount)}</span>
               </div>
 
               <div className="flex justify-between border-t pt-3 text-lg font-semibold">
                 <span>Total</span>
-                <span>{money(order.total)}</span>
+                <span>{money(order.totals.grandTotal)}</span>
               </div>
             </div>
           </section>
@@ -230,7 +232,7 @@ function OrderDetails({
             </div>
 
             {order.paymentMethod === "cash-on-delivery" &&
-              order.status === "delivered" &&
+              order.orderStatus === "delivered" &&
               order.paymentStatus === "pending" && (
                 <button
                   disabled={management.busy}
@@ -248,11 +250,11 @@ function OrderDetails({
             </h3>
 
             <p className="text-sm">
-              {order.trackingNumber || "Not assigned"}
+              {order.shipping?.trackingNumber || "Not assigned"}
             </p>
           </section>
 
-          {!!transitions[order.status]?.length && (
+          {!!transitions[order.orderStatus]?.length && (
             <form
               onSubmit={submit}
               className="space-y-4 rounded-lg border p-4"
@@ -276,7 +278,7 @@ function OrderDetails({
                   >
                     <option value="">Select status</option>
 
-                    {transitions[order.status].map((value) => (
+                    {transitions[order.orderStatus].map((value) => (
                       <option key={value} value={value}>
                         {value}
                       </option>
@@ -287,7 +289,7 @@ function OrderDetails({
                 {status === "shipped" && (
                   <Field label="Tracking Number">
                     <input
-                      required={!order.trackingNumber}
+                      required={!order.shipping?.trackingNumber}
                       maxLength={100}
                       value={trackingNumber}
                       onChange={(e) =>
@@ -440,7 +442,7 @@ export default function AdminOrders() {
             </td>
 
             <td className={cellClass}>
-              {money(order.total)}
+              {money(order.totals.grandTotal)}
             </td>
 
             <td className={cellClass}>
@@ -448,7 +450,7 @@ export default function AdminOrders() {
             </td>
 
             <td className={cellClass}>
-              <StatusBadge status={order.status} />
+              <StatusBadge status={order.orderStatus} />
             </td>
 
             <td className={cellClass}>
