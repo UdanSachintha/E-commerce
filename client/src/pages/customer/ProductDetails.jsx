@@ -12,6 +12,7 @@ import usePublicProducts from "../../hooks/usePublicProducts";
 import WishlistButton from "../../components/common/WishlistButton";
 
 import useProductReviews from "../../hooks/useProductReviews";
+import useCustomerReviews from "../../hooks/useCustomerReviews";
 
 import ProductReviews from "../../components/account/ProductReviews";
 
@@ -35,6 +36,16 @@ export default function ProductDetails() {
   const reviewState = useProductReviews(
   product?._id
 );
+
+const { user } = useAuth();
+
+const customerReviewState =
+  useCustomerReviews(
+    product?._id,
+    {
+      onChanged: reviewState.refreshAll,
+    }
+  );
 
   // Scroll to the top when the product changes
 
@@ -217,6 +228,8 @@ export default function ProductDetails() {
         key={`tabs-${id}`}
         product={completeProduct}
         reviewState={reviewState}
+        customerReviewState={customerReviewState}
+        customerId={user?.id || user?._id}
       />
 
       {/* Related product recommendations */}
@@ -1021,6 +1034,8 @@ const tabs = [
 function ProductDetailsTabs({
   product,
   reviewState,
+  customerReviewState,
+  customerId,
 }) {
   const [activeTab, setActiveTab] =
     useState("Description");
@@ -1215,7 +1230,10 @@ function ProductDetailsTabs({
 
         {activeTab === "Reviews" && (
           <ProductReviews
+            product={product}
             reviewState={reviewState}
+            customerReviewState={customerReviewState}
+            customerId={customerId}
           />
         )}
 
