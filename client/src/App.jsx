@@ -208,6 +208,13 @@ export default function App() {
           />
  
           <Route
+            path="/orders/:id"
+            element={
+              <OrderConfirmation isDetails />
+            }
+          />
+
+          <Route
             path="/order-confirmation/:id"
             element={<OrderConfirmation />}
           />
