@@ -21,6 +21,7 @@ import {
   SlidersHorizontal,
   ImageOff,
   Wallet,
+  Star,
 } from "lucide-react";
 
 import useCustomerOrders, {
@@ -821,9 +822,9 @@ function OrderCard({
           </div>
         </div>
 
-        <div className="mt-5 flex justify-end">
+        <div className="mt-5 flex flex-col gap-3 sm:flex-row sm:justify-end">
           <Link
-            to={`/order-confirmation/${order._id}`}
+            to={`/orders/${order._id}`}
             state={{ returnTo }}
             className={
               PRIMARY_BUTTON +
@@ -834,6 +835,18 @@ function OrderCard({
 
             <ArrowRight size={17} />
           </Link>
+
+          {order.orderStatus === "delivered" && (
+            <Link
+              to={`/orders/${order._id}#order-reviews`}
+              state={{ returnTo }}
+              className="inline-flex w-full items-center justify-center gap-2 rounded-lg border border-[#1F483A] px-4 py-2.5 text-sm font-medium text-[#1F483A] transition hover:bg-[#E8EEE5] sm:w-auto"
+            >
+              <Star size={16} />
+
+              Review products
+            </Link>
+          )}
         </div>
       </div>
     </article>

@@ -9,6 +9,7 @@ import {
   getCustomerOrders,
   getCustomerOrderSummary,
   getCustomerOrderById,
+  getCustomerOrderReviewEligibility,
 } from "../controllers/customerOrderController.js";
 
 import {
@@ -37,6 +38,14 @@ router.get(
   "/",
   validateCustomerOrderQuery,
   getCustomerOrders
+);
+
+router.get(
+  "/:id/review-eligibility",
+
+  validateCustomerOrderId,
+
+  getCustomerOrderReviewEligibility
 );
 
 // GET /api/orders/:id

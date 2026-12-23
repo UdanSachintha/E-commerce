@@ -5,6 +5,7 @@ import {
 
 import {
   Link,
+  useLocation,
   useParams,
 } from "react-router-dom";
 
@@ -23,6 +24,7 @@ import {
   Printer,
   RefreshCw,
   ShoppingBag,
+  Star,
   Truck,
   Wallet,
   WifiOff,
@@ -33,6 +35,14 @@ import toast from "react-hot-toast";
 
 import useOrderConfirmation from
   "../../hooks/useOrderConfirmation";
+
+import useOrderReviews from
+  "../../hooks/useOrderReviews";
+
+import {
+  OrderItemReviewActions,
+  OrderReviewDialog,
+} from "../../components/account/ReviewFormModal";
 
 import formatCurrency from
   "../../utils/formatCurrency";
@@ -342,7 +352,10 @@ function SummaryRow({
 
 // ORDER CONFIRMATION HEADER
 
-function ConfirmationHeader({ order }) {
+function ConfirmationHeader({
+  order,
+  isDetails,
+}) {
   const cancelled =
     order.orderStatus === "cancelled";
 
@@ -382,7 +395,13 @@ function ConfirmationHeader({ order }) {
       </div>
 
       <h1 className="mt-6 text-3xl font-semibold tracking-tight text-[#1D392F] sm:text-4xl">
-        {cancelled
+        {isDetails
+          ? cancelled
+            ? "Order details"
+            : delivered
+              ? "Your order has been delivered"
+              : "Order details"
+          : cancelled
           ? "Your order was cancelled"
           : delivered
             ? "Your order has been delivered"
@@ -390,7 +409,9 @@ function ConfirmationHeader({ order }) {
       </h1>
 
       <p className="mx-auto mt-3 max-w-lg text-sm leading-relaxed text-[#737D76] sm:text-base">
-        {cancelled
+        {isDetails
+          ? "Review your order status, products, delivery, and payment information below."
+          : cancelled
           ? "This order is no longer active. You can review its details below."
           : delivered
             ? "Thank you for shopping with VELORA. We hope you enjoy your purchase."
@@ -873,7 +894,11 @@ function ProductImage({
 
 // ORDER ITEM SNAPSHOT
 
-function OrderItem({ item }) {
+function OrderItem({
+  item,
+  reviewState,
+  onOpenReview,
+}) {
   return (
     <div className="receipt-item flex flex-wrap items-start gap-4 border-b border-[#DCDDD7] py-5 last:border-b-0 sm:flex-nowrap">
       <ProductImage
@@ -882,33 +907,45 @@ function OrderItem({ item }) {
       />
 
       <div className="min-w-0 flex-1">
-        <h3 className="break-words font-semibold text-[#1D392F]">
-          {item.name}
-        </h3>
+        <div>
+          <h3 className="break-words font-semibold text-[#1D392F]">
+            {item.name}
+          </h3>
 
-        <p className="mt-1 text-xs text-[#737D76]">
-          SKU: {item.sku || "—"}
-        </p>
+          <p className="mt-1 text-xs text-[#737D76]">
+            SKU: {item.sku || "—"}
+          </p>
 
-        <p className="mt-2 text-sm text-[#737D76]">
-          Quantity: {item.quantity}
-        </p>
+          <p className="mt-2 text-sm text-[#737D76]">
+            Quantity: {item.quantity}
+          </p>
 
-        <div className="mt-2 flex flex-wrap items-center gap-2 text-sm">
-          <span className="font-medium text-[#1F483A]">
-            {money(item.unitPrice)}
-          </span>
-
-          {item.price > item.unitPrice && (
-            <span className="text-xs text-[#737D76] line-through">
-              {money(item.price)}
+          <div className="mt-2 flex flex-wrap items-center gap-2 text-sm">
+            <span className="font-medium text-[#1F483A]">
+              {money(item.unitPrice)}
             </span>
-          )}
 
-          <span className="text-xs text-[#737D76]">
-            / item
-          </span>
+            {item.price > item.unitPrice && (
+              <span className="text-xs text-[#737D76] line-through">
+                {money(item.price)}
+              </span>
+            )}
+
+            <span className="text-xs text-[#737D76]">
+              / item
+            </span>
+          </div>
         </div>
+
+        {reviewState && (
+          <div className="no-print">
+            <OrderItemReviewActions
+              item={item}
+              reviewState={reviewState}
+              onOpen={onOpenReview}
+            />
+          </div>
+        )}
       </div>
 
       <div className="ml-auto text-right">
@@ -931,7 +968,11 @@ function OrderItem({ item }) {
 
 // ORDER SUMMARY
 
-function OrderSummary({ order }) {
+function OrderSummary({
+  order,
+  reviewState,
+  onOpenReview,
+}) {
   const items = order.items || [];
 
   const totals = order.totals || {};
@@ -963,8 +1004,14 @@ function OrderSummary({ order }) {
         <div>
           {items.map((item, index) => (
             <OrderItem
-              key={`${item.productId || item.sku}-${index}`}
+              key={
+                item._id ||
+                item.productId ||
+                index
+              }
               item={item}
+              reviewState={reviewState}
+              onOpenReview={onOpenReview}
             />
           ))}
         </div>
@@ -1043,6 +1090,109 @@ function OrderSummary({ order }) {
         <div className="mt-5 rounded-xl bg-[#E8EEE5] p-4 text-center text-sm font-medium text-[#1F483A]">
           Total savings:{" "}
           {money(totals.totalDiscount)}
+        </div>
+      )}
+    </section>
+  );
+}
+
+function OrderReviewSummary({
+  reviewState,
+}) {
+  if (!reviewState.enabled) {
+    return null;
+  }
+
+  return (
+    <section
+      id="order-reviews"
+      className="no-print scroll-mt-28 rounded-2xl border border-[#DCDDD7] bg-white p-5 sm:p-6"
+    >
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div className="flex items-center gap-3">
+          <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-[#E8EEE5]">
+            <Star
+              size={22}
+              className="text-[#1F483A]"
+            />
+          </div>
+
+          <div>
+            <h2 className="font-semibold text-[#1D392F]">
+              Review your purchases
+            </h2>
+
+            <p className="mt-1 text-xs text-[#737D76]">
+              Share feedback about your delivered products.
+            </p>
+          </div>
+        </div>
+
+        <button
+          type="button"
+          aria-label="Refresh order reviews"
+          disabled={
+            reviewState.loading ||
+            reviewState.refreshing ||
+            reviewState.busy
+          }
+          onClick={reviewState.refreshReviews}
+          className="rounded-lg border border-[#DCDDD7] p-2.5 text-[#1F483A] hover:bg-[#E8EEE5] disabled:opacity-50"
+        >
+          <RefreshCw
+            size={17}
+            className={
+              reviewState.refreshing
+                ? "animate-spin"
+                : ""
+            }
+          />
+        </button>
+      </div>
+
+      {reviewState.loading ? (
+        <div className="mt-5 h-20 animate-pulse rounded-xl bg-[#E8EEE5]" />
+      ) : reviewState.error ? (
+        <div
+          role="alert"
+          className="mt-5 flex items-start gap-2 rounded-lg bg-red-50 p-3 text-sm text-red-700"
+        >
+          <AlertCircle
+            size={18}
+            className="shrink-0"
+          />
+
+          {reviewState.error.message}
+        </div>
+      ) : (
+        <div className="mt-5 grid grid-cols-3 gap-3">
+          {[
+            {
+              label: "Products",
+              value: reviewState.totalProducts,
+            },
+            {
+              label: "To review",
+              value: reviewState.eligibleCount,
+            },
+            {
+              label: "Reviewed",
+              value: reviewState.reviewedCount,
+            },
+          ].map((stat) => (
+            <div
+              key={stat.label}
+              className="rounded-xl bg-[#F8F7F4] p-3 text-center sm:p-4"
+            >
+              <p className="text-xl font-semibold text-[#1F483A] sm:text-2xl">
+                {stat.value}
+              </p>
+
+              <p className="mt-1 text-xs text-[#737D76]">
+                {stat.label}
+              </p>
+            </div>
+          ))}
         </div>
       )}
     </section>
@@ -1165,6 +1315,7 @@ function OrderError({
   online,
   onRetry,
   orderId,
+  isDetails,
 }) {
   const notFound =
     error?.code === "ORDER_NOT_FOUND" ||
@@ -1232,7 +1383,7 @@ function OrderError({
             to="/login"
             state={{
               from:
-                `/order-confirmation/${orderId}`,
+                `${isDetails ? "/orders" : "/order-confirmation"}/${orderId}`,
             }}
             className={primaryButton}
           >
@@ -1338,8 +1489,11 @@ function ReceiptPrintStyles() {
 
 // MAIN ORDER CONFIRMATION PAGE
 
-export default function OrderConfirmation() {
+export default function OrderConfirmation({
+  isDetails = false,
+}) {
   const { id } = useParams();
+  const location = useLocation();
 
   const {
     order,
@@ -1353,6 +1507,55 @@ export default function OrderConfirmation() {
     refreshOrder,
   } = useOrderConfirmation(id);
 
+  const reviewState = useOrderReviews(
+    id,
+    order?.orderStatus
+  );
+
+  const [reviewModal, setReviewModal] =
+    useState(null);
+
+  useEffect(() => {
+    setReviewModal(null);
+  }, [id, reviewState.enabled]);
+
+  function openReviewModal(modal) {
+    reviewState.clearMutationError();
+
+    setReviewModal(modal);
+  }
+
+  function closeReviewModal() {
+    setReviewModal(null);
+  }
+
+  useEffect(() => {
+    if (
+      !order?._id ||
+      !reviewState.enabled ||
+      location.hash !== "#order-reviews"
+    ) {
+      return;
+    }
+
+    const frame = requestAnimationFrame(() => {
+      document
+        .getElementById("order-reviews")
+        ?.scrollIntoView({
+          behavior: "smooth",
+          block: "start",
+        });
+    });
+
+    return () => {
+      cancelAnimationFrame(frame);
+    };
+  }, [
+    order?._id,
+    reviewState.enabled,
+    location.hash,
+  ]);
+
   // PAGE TITLE
 
   useEffect(() => {
@@ -1360,12 +1563,14 @@ export default function OrderConfirmation() {
 
     document.title = order?.orderNumber
       ? `${order.orderNumber} | VELORA`
-      : "Order confirmation | VELORA";
+      : isDetails
+        ? "Order details | VELORA"
+        : "Order confirmation | VELORA";
 
     return () => {
       document.title = previousTitle;
     };
-  }, [order?.orderNumber]);
+  }, [isDetails, order?.orderNumber]);
 
   return (
     <main className="min-h-screen bg-[#F8F7F4]">
@@ -1397,7 +1602,9 @@ export default function OrderConfirmation() {
           <ChevronRight size={14} />
 
           <span className="font-medium text-[#1F483A]">
-            Order confirmation
+            {isDetails
+              ? "Order details"
+              : "Order confirmation"}
           </span>
         </nav>
 
@@ -1434,10 +1641,11 @@ export default function OrderConfirmation() {
             online={online}
             onRetry={refreshOrder}
             orderId={id}
+            isDetails={isDetails}
           />
         ) : (
           <>
-            <CheckoutProgress />
+            {!isDetails && <CheckoutProgress />}
 
             <div id="order-receipt">
               {/* PRINT-ONLY HEADER */}
@@ -1471,6 +1679,7 @@ export default function OrderConfirmation() {
 
               <ConfirmationHeader
                 order={order}
+                isDetails={isDetails}
               />
 
               {/* ORDER PROGRESS */}
@@ -1487,8 +1696,14 @@ export default function OrderConfirmation() {
                 {/* LEFT COLUMN */}
 
                 <div className="min-w-0 space-y-6">
+                  <OrderReviewSummary
+                    reviewState={reviewState}
+                  />
+
                   <OrderSummary
                     order={order}
+                    reviewState={reviewState}
+                    onOpenReview={openReviewModal}
                   />
 
                   <DeliveryAddress
@@ -1538,6 +1753,13 @@ export default function OrderConfirmation() {
           </>
         )}
       </div>
+      {reviewModal && reviewState.enabled && (
+        <OrderReviewDialog
+          modal={reviewModal}
+          reviewState={reviewState}
+          onClose={closeReviewModal}
+        />
+      )}
     </main>
   );
 }

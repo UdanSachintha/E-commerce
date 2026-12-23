@@ -4,6 +4,10 @@ import {
   CUSTOMER_ORDER_STATUSES,
 } from "../middleware/customerOrderValidation.js";
 
+import {
+  getOrderReviewEligibility,
+} from "../services/reviewService.js";
+
 const ORDER_SELECT = [
   "_id",
   "orderNumber",
@@ -719,5 +723,49 @@ export async function getCustomerOrderById(
     });
   } catch (error) {
     next(error);
+  }
+}
+// GET /api/orders/:id/review-eligibility
+
+export async function getCustomerOrderReviewEligibility(
+  req,
+  res,
+  next
+) {
+  try {
+    res.set(
+      "Cache-Control",
+      "private, no-store"
+    );
+
+    res.vary("Cookie");
+
+    const result =
+      await getOrderReviewEligibility({
+        customerId: req.user._id,
+
+        orderId: req.params.id,
+      });
+
+    return res.status(200).json({
+      success: true,
+
+      eligibility: result,
+    });
+  } catch (error) {
+    if (
+      error.status === 400 ||
+      error.status === 404
+    ) {
+      return res.status(error.status).json({
+        success: false,
+
+        code: error.code,
+
+        message: error.message,
+      });
+    }
+
+    return next(error);
   }
 }

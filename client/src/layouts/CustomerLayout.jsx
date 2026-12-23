@@ -708,6 +708,18 @@ function ShopBreadcrumb() {
     ];
   }
 
+  if (currentPath.startsWith("/orders/")) {
+    breadcrumbs = [
+      {
+        label: "My Orders",
+        path: "/orders",
+      },
+      {
+        label: "Order Details",
+      },
+    ];
+  }
+
   const isShopHome = currentPath === "/shop";
 
   return (

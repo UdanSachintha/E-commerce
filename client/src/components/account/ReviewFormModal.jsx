@@ -29,7 +29,7 @@ import {
   validateReviewForm,
 } from "../../hooks/useCustomerReviews";
 
-import { StarRating } from "./ProductReviews";
+import StarRating from "./StarRating";
 
 const PRIMARY_BUTTON =
   "inline-flex items-center justify-center gap-2 " +
@@ -623,7 +623,7 @@ export default function ReviewFormModal({
 // DELETE CONFIRMATION
 // ---------------------------------------------
 
-function DeleteReviewModal({
+export function DeleteReviewModal({
   review,
   busy,
   error,
@@ -1036,5 +1036,260 @@ export function CustomerReviewPanel({
 
       {dialog}
     </>
+  );
+}
+
+// ORDER ITEM REVIEW ACTIONS
+
+export function OrderItemReviewActions({
+  item,
+  reviewState,
+  onOpen,
+}) {
+  if (!reviewState.enabled) {
+    return null;
+  }
+
+  const productId = String(
+    item.productId || item.product || ""
+  );
+
+  const eligibility =
+    reviewState.reviewsByProduct[productId];
+
+  const disabled =
+    reviewState.busy ||
+    reviewState.refreshing ||
+    Boolean(reviewState.error);
+
+  if (reviewState.loading) {
+    return (
+      <div
+        role="status"
+        aria-label="Loading review eligibility"
+        className="mt-4 h-10 animate-pulse rounded-lg bg-[#E8EEE5]"
+      />
+    );
+  }
+
+  if (!eligibility) {
+    return null;
+  }
+
+  const review =
+    eligibility.existingReview;
+
+  if (review) {
+    return (
+      <div className="mt-4 flex flex-col gap-4 rounded-xl border border-[#DCDDD7] bg-[#F8F7F4] p-4 sm:flex-row sm:items-center sm:justify-between">
+        <div className="min-w-0 space-y-2">
+          <div className="flex flex-wrap items-center gap-2">
+            <StarRating
+              rating={review.rating}
+              size={16}
+            />
+
+            <span className="text-xs font-medium text-[#737D76]">
+              Your review
+            </span>
+          </div>
+
+          <p className="break-words text-sm font-medium text-[#1D392F]">
+            {review.title}
+          </p>
+
+          <ReviewStatusBadge
+            status={review.status}
+          />
+
+          {review.status === "rejected" &&
+            review.rejectionReason && (
+              <p className="break-words text-xs text-red-600">
+                {review.rejectionReason}
+              </p>
+            )}
+        </div>
+
+        <div className="flex shrink-0 flex-wrap gap-2">
+          <button
+            type="button"
+            disabled={disabled}
+            onClick={() =>
+              onOpen({
+                mode: "edit",
+                item,
+                review,
+              })
+            }
+            className={SECONDARY_BUTTON}
+          >
+            <Pencil size={15} />
+
+            Edit review
+          </button>
+
+          <button
+            type="button"
+            disabled={disabled}
+            aria-label={`Delete review for ${item.name}`}
+            onClick={() =>
+              onOpen({
+                mode: "delete",
+                item,
+                review,
+              })
+            }
+            className="rounded-lg border border-red-200 p-2.5 text-red-600 transition hover:bg-red-50 disabled:opacity-50"
+          >
+            <Trash2 size={17} />
+          </button>
+        </div>
+      </div>
+    );
+  }
+
+  if (eligibility.eligible) {
+    return (
+      <div className="mt-4 flex flex-col gap-3 rounded-xl bg-[#E8EEE5] p-4 sm:flex-row sm:items-center sm:justify-between">
+        <div>
+          <div className="flex items-center gap-2 text-[#1F483A]">
+            <BadgeCheck size={18} />
+
+            <span className="text-sm font-medium">
+              Verified purchase
+            </span>
+          </div>
+
+          <p className="mt-1 text-xs text-[#737D76]">
+            Share your experience with this product.
+          </p>
+        </div>
+
+        <button
+          type="button"
+          disabled={disabled}
+          onClick={() =>
+            onOpen({
+              mode: "create",
+              item,
+              review: null,
+            })
+          }
+          className={PRIMARY_BUTTON}
+        >
+          <Star size={16} />
+
+          Write a review
+        </button>
+      </div>
+    );
+  }
+
+  return (
+    <p className="mt-3 flex items-start gap-2 text-xs leading-5 text-[#737D76]">
+      <Info
+        size={15}
+        className="mt-0.5 shrink-0"
+      />
+
+      {eligibility.message ||
+        "This product is not currently eligible for review."}
+    </p>
+  );
+}
+
+// ORDER REVIEW DIALOG
+
+export function OrderReviewDialog({
+  modal,
+  reviewState,
+  onClose,
+}) {
+  if (!modal) {
+    return null;
+  }
+
+  const productId = String(
+    modal.item.productId ||
+      modal.item.product ||
+      ""
+  );
+
+  const eligibility =
+    reviewState.reviewsByProduct[productId];
+
+  const currentReview =
+    eligibility?.existingReview;
+
+  const isCurrentReview =
+    Boolean(modal.review?._id) &&
+    currentReview?._id === modal.review._id;
+
+  const available =
+    reviewState.enabled &&
+    !reviewState.loading &&
+    !reviewState.refreshing &&
+    !reviewState.error;
+
+  if (modal.mode === "delete") {
+    return (
+      <DeleteReviewModal
+        review={modal.review}
+        busy={reviewState.busy}
+        error={reviewState.mutationError}
+        canDelete={
+          available && isCurrentReview
+        }
+        onDelete={() =>
+          reviewState.removeReview(
+            productId,
+            modal.review._id
+          )
+        }
+        onClose={onClose}
+      />
+    );
+  }
+
+  const isEdit =
+    modal.mode === "edit";
+
+  const canSubmit =
+    available &&
+    (
+      isEdit
+        ? isCurrentReview
+        : eligibility?.eligible === true &&
+          !currentReview
+    );
+
+  return (
+    <ReviewFormModal
+      key={`${productId}:${modal.mode}:${modal.review?._id || "new"}`}
+      mode={modal.mode}
+      product={{
+        _id: productId,
+        name: modal.item.name,
+      }}
+      review={
+        isEdit ? modal.review : null
+      }
+      busy={reviewState.busy}
+      error={reviewState.mutationError}
+      canSubmit={canSubmit}
+      onSubmit={(values) =>
+        isEdit
+          ? reviewState.editReview(
+              productId,
+              modal.review._id,
+              values
+            )
+          : reviewState.submitReview(
+              productId,
+              values
+            )
+      }
+      onClose={onClose}
+    />
   );
 }
