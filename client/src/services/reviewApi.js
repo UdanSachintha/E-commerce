@@ -161,3 +161,19 @@ export function getReviewError(error) {
     uncertain: status >= 500,
   };
 }
+
+// ORDER PRODUCT REVIEW ELIGIBILITY
+
+export async function getOrderReviewEligibility(
+  orderId,
+  signal
+) {
+  const response = await api.get(
+    `/orders/${encodeURIComponent(orderId)}/review-eligibility`,
+    {
+      signal,
+    }
+  );
+
+  return response.data;
+}

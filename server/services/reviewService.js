@@ -717,3 +717,280 @@ export async function getProductRatingSummary(
     ratingDistribution,
   };
 }
+
+// ORDER REVIEW ELIGIBILITY
+
+function orderReviewError(status, code, message) {
+  const error = new Error(message);
+
+  error.status = status;
+  error.code = code;
+
+  return error;
+}
+
+// SAFE CUSTOMER REVIEW SERIALIZATION
+
+function serializeOrderReview(review) {
+  if (!review) return null;
+
+  return {
+    _id: String(review._id),
+
+    productId: String(
+      review.product?._id || review.product
+    ),
+
+    rating: review.rating,
+
+    title: review.title || "",
+
+    comment: review.comment || "",
+
+    status: review.status,
+
+    isVerifiedPurchase:
+      review.isVerifiedPurchase === true,
+
+    rejectionReason:
+      review.status === "rejected"
+        ? review.rejectionReason || ""
+        : "",
+
+    createdAt: review.createdAt,
+
+    updatedAt: review.updatedAt,
+  };
+}
+
+// CONTROL DATABASE REQUEST CONCURRENCY
+
+async function mapWithConcurrency(
+  items,
+  concurrency,
+  callback
+) {
+  const results = new Array(items.length);
+
+  let index = 0;
+
+  async function worker() {
+    while (index < items.length) {
+      const currentIndex = index++;
+
+      results[currentIndex] = await callback(
+        items[currentIndex],
+        currentIndex
+      );
+    }
+  }
+
+  await Promise.all(
+    Array.from(
+      {
+        length: Math.min(
+          concurrency,
+          items.length
+        ),
+      },
+      () => worker()
+    )
+  );
+
+  return results;
+}
+
+// GET REVIEW ELIGIBILITY FOR AN ENTIRE ORDER
+
+export async function getOrderReviewEligibility({
+  customerId,
+  orderId,
+}) {
+  if (
+    !mongoose.isValidObjectId(customerId) ||
+    !mongoose.isValidObjectId(orderId)
+  ) {
+    throw orderReviewError(
+      400,
+      "INVALID_ORDER_ID",
+      "Invalid order identifier."
+    );
+  }
+
+  // Always restrict the query to the
+  // authenticated customer.
+
+  const order = await Order.findOne({
+    _id: orderId,
+    customer: customerId,
+  })
+    .select(
+      "_id orderNumber orderStatus items.product items.name items.slug items.image"
+    )
+    .lean();
+
+  if (!order) {
+    throw orderReviewError(
+      404,
+      "ORDER_NOT_FOUND",
+      "Order not found."
+    );
+  }
+
+  // Prevent duplicate eligibility checks
+  // for the same product.
+
+  const products = new Map();
+
+  for (const item of order.items || []) {
+    if (!item.product) continue;
+
+    const productId = String(item.product);
+
+    if (!products.has(productId)) {
+      products.set(productId, {
+        productId,
+        name: item.name,
+        slug: item.slug,
+        image: item.image,
+      });
+    }
+  }
+
+  const orderProducts = [...products.values()];
+
+  // Non-delivered orders cannot be used
+  // as verified purchase evidence.
+
+  if (order.orderStatus !== "delivered") {
+    return {
+      orderId: String(order._id),
+      orderNumber: order.orderNumber,
+      orderStatus: order.orderStatus,
+      totalProducts: orderProducts.length,
+      eligibleCount: 0,
+      reviewedCount: 0,
+
+      items: orderProducts.map((product) => ({
+        ...product,
+
+        eligible: false,
+
+        code: "ORDER_NOT_DELIVERED",
+
+        message:
+          "You can review this product after delivery.",
+
+        existingReview: null,
+
+        verifiedPurchase: null,
+      })),
+    };
+  }
+
+  // Find existing reviews across ALL orders.
+  // Review uniqueness is customer + product,
+  // not customer + order + product.
+
+  const existingReviews = await Review.find({
+    customer: customerId,
+
+    product: {
+      $in: orderProducts.map(
+        (product) => product.productId
+      ),
+    },
+  })
+    .select(
+      "_id product rating title comment status isVerifiedPurchase rejectionReason createdAt updatedAt"
+    )
+    .lean();
+
+  const reviewsByProduct = new Map(
+    existingReviews.map((review) => [
+      String(review.product),
+      review,
+    ])
+  );
+
+  // Reuse the existing review service rules
+  // instead of duplicating purchase validation.
+
+  const items = await mapWithConcurrency(
+    orderProducts,
+    5,
+
+    async (product) => {
+      const existingReview =
+        reviewsByProduct.get(product.productId);
+
+      if (existingReview) {
+        return {
+          ...product,
+
+          eligible: false,
+
+          code: "REVIEW_ALREADY_EXISTS",
+
+          message:
+            "You have already reviewed this product.",
+
+          existingReview:
+            serializeOrderReview(existingReview),
+
+          verifiedPurchase: null,
+        };
+      }
+
+      const eligibility =
+        await getReviewEligibility({
+          customerId,
+          productId: product.productId,
+          orderId: String(order._id),
+        });
+
+      return {
+        ...product,
+
+        eligible: eligibility.eligible === true,
+
+        code: eligibility.code || null,
+
+        message: eligibility.message || "",
+
+        existingReview:
+          serializeOrderReview(
+            eligibility.existingReview
+          ),
+
+        verifiedPurchase:
+          eligibility.eligible === true
+            ? {
+                orderId: String(order._id),
+                orderNumber: order.orderNumber,
+              }
+            : null,
+      };
+    }
+  );
+
+  return {
+    orderId: String(order._id),
+
+    orderNumber: order.orderNumber,
+
+    orderStatus: order.orderStatus,
+
+    totalProducts: items.length,
+
+    eligibleCount: items.filter(
+      (item) => item.eligible
+    ).length,
+
+    reviewedCount: items.filter(
+      (item) => item.existingReview
+    ).length,
+
+    items,
+  };
+}
