@@ -6,6 +6,7 @@ import {
   RotateCcw,
   SlidersHorizontal,
   X,
+  Star,
 } from "lucide-react";
 
 import {
@@ -40,11 +41,6 @@ import usePublicProducts from "../../hooks/usePublicProducts";
 
 export default function Products() {
   const reduceMotion = useReducedMotion();
-  const {
-    products,
-    loading,
-    error,
-  } = usePublicProducts();
 
   const [showMobileFilters, setShowMobileFilters] =
     useState(false);
@@ -56,7 +52,28 @@ export default function Products() {
     removeFilter,
     clearFilters,
     activeFilterCount,
+    minRating,
+    setMinRating,
   } = useProductFilters();
+
+  const publicQuery = useMemo(
+    () => ({
+      ...(minRating > 0
+        ? { minRating }
+        : {}),
+      ...(filters.sort === "rating-high" ||
+        filters.sort === "most-reviewed"
+        ? { sort: filters.sort }
+        : {}),
+    }),
+    [filters.sort, minRating]
+  );
+
+  const {
+    products,
+    loading,
+    error,
+  } = usePublicProducts(publicQuery);
 
   // Filter and sort the product data
 
@@ -70,6 +87,7 @@ export default function Products() {
     updateFilter,
     updateFilters,
     clearFilters,
+    setMinRating,
   };
 
   // Reset price inputs when URL prices change
@@ -461,6 +479,7 @@ function ProductFilters({
   updateFilter,
   updateFilters,
   clearFilters,
+  setMinRating,
 }) {
   const [minPrice, setMinPrice] =
     useState(filters.minPrice);
@@ -746,6 +765,11 @@ function ProductFilters({
 
       {/* Availability */}
 
+      <RatingFilter
+        value={filters.minRating}
+        onChange={setMinRating}
+      />
+
       <FilterSection title="Availability">
 
         <label className="flex cursor-pointer
@@ -825,11 +849,77 @@ const sortOptions = [
   { label: "Featured", value: "featured" },
   { label: "Newest Arrivals", value: "newest" },
   { label: "Oldest Arrivals", value: "oldest" },
+  { label: "Highest rated", value: "rating-high" },
+  { label: "Most reviewed", value: "most-reviewed" },
   { label: "Price: Low to High", value: "price-low" },
   { label: "Price: High to Low", value: "price-high" },
   { label: "Name: A to Z", value: "name-asc" },
   { label: "Name: Z to A", value: "name-desc" },
 ];
+
+function RatingFilter({
+  value = 0,
+  onChange,
+}) {
+  const options = [
+    { value: 0, label: "All ratings" },
+    { value: 5, label: "5 stars" },
+    { value: 4, label: "4 stars & above" },
+    { value: 3, label: "3 stars & above" },
+    { value: 2, label: "2 stars & above" },
+    { value: 1, label: "1 star & above" },
+  ];
+
+  return (
+    <fieldset className="border-b border-[#DCDDD7] pb-5">
+      <legend className="mb-4 text-sm font-semibold text-[#1D392F]">
+        Customer rating
+      </legend>
+
+      <div className="space-y-3">
+        {options.map((option) => (
+          <label
+            key={option.value}
+            className="flex cursor-pointer items-center gap-2.5"
+          >
+            <input
+              type="radio"
+              name="minimum-product-rating"
+              checked={Number(value) === option.value}
+              onChange={() =>
+                onChange(option.value)
+              }
+              className="h-4 w-4 accent-[#1F483A]"
+            />
+
+            {option.value > 0 && (
+              <span
+                aria-hidden="true"
+                className="flex items-center gap-0.5"
+              >
+                {[1, 2, 3, 4, 5].map((star) => (
+                  <Star
+                    key={star}
+                    size={13}
+                    className={
+                      star <= option.value
+                        ? "fill-[#C69B45] text-[#C69B45]"
+                        : "fill-gray-100 text-gray-300"
+                    }
+                  />
+                ))}
+              </span>
+            )}
+
+            <span className="text-xs text-[#737D76]">
+              {option.label}
+            </span>
+          </label>
+        ))}
+      </div>
+    </fieldset>
+  );
+}
 
 function ProductSort({
   value,
@@ -943,6 +1033,13 @@ function ActiveFilters({
       label: `Max: ${formatCurrency(
         Number(filters.maxPrice)
       )}`,
+    });
+  }
+
+  if (filters.minRating > 0) {
+    activeFilters.push({
+      key: "minRating",
+      label: `${filters.minRating} stars & above`,
     });
   }
 
