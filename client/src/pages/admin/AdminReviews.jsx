@@ -65,18 +65,29 @@ function ReviewDetails({
   onClose,
 }) {
   const [status, setStatus] =
-    useState(review.status);
+    useState(
+      review.status === "approved" ||
+        review.status === "rejected"
+        ? review.status
+        : ""
+    );
 
   const [note, setNote] =
-    useState(review.moderationNote || "");
+    useState(review.rejectionReason || "");
 
   async function submit(event) {
     event.preventDefault();
 
+    if (
+      !["approved", "rejected"].includes(status)
+    ) {
+      return;
+    }
+
     const success = await management.execute(() =>
       updateReviewStatus(review._id, {
         status,
-        moderationNote: note,
+        reason: note,
       })
     );
 
@@ -141,7 +152,9 @@ function ReviewDetails({
                 onChange={(e) => setStatus(e.target.value)}
                 className={inputClass}
               >
-                <option value="pending">Pending</option>
+                <option value="" disabled>
+                  Choose moderation action
+                </option>
                 <option value="approved">Approved</option>
                 <option value="rejected">Rejected</option>
               </select>
@@ -170,6 +183,13 @@ function ReviewDetails({
 
               <button
                 type="submit"
+                disabled={
+                  !status ||
+                  (
+                    status === "rejected" &&
+                    note.trim().length < 5
+                  )
+                }
                 className={buttonClass}
               >
                 {management.busy
@@ -224,12 +244,12 @@ export default function AdminReviews() {
         },
         {
           label: "Pending Reviews",
-          value: stats.pending,
+          value: stats.pendingReviews,
           icon: Clock,
         },
         {
           label: "Approved Reviews",
-          value: stats.approved,
+          value: stats.approvedReviews,
           icon: CheckCircle2,
         },
       ]} />
