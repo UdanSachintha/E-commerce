@@ -994,3 +994,670 @@ export async function getOrderReviewEligibility({
     items,
   };
 }
+
+// ADMIN REVIEW MANAGEMENT
+
+function adminReviewError(status, code, message) {
+  const error = new Error(message);
+
+  error.status = status;
+  error.code = code;
+
+  return error;
+}
+
+function escapeAdminReviewRegex(value) {
+  return value.replace(
+    /[.*+?^${}()|[\]\\]/g,
+    "\\$&"
+  );
+}
+
+// SAFE ADMIN REVIEW RESPONSE
+
+function serializeAdminReview(review) {
+  return {
+    _id: String(review._id),
+
+    rating: review.rating,
+
+    title: review.title || "",
+
+    comment: review.comment || "",
+
+    status: review.status,
+
+    isVerifiedPurchase:
+      review.isVerifiedPurchase === true,
+
+    rejectionReason:
+      review.rejectionReason || "",
+
+    customer: review.customer?._id
+      ? {
+          _id: String(review.customer._id),
+          fullName: review.customer.fullName,
+          email: review.customer.email,
+        }
+      : null,
+
+    product: review.product?._id
+      ? {
+          _id: String(review.product._id),
+          name: review.product.name,
+          slug: review.product.slug,
+          sku: review.product.sku,
+          image:
+            review.product.images?.find(
+              (image) => image.isPrimary
+            )?.url ||
+            review.product.images?.[0]?.url ||
+            "",
+        }
+      : null,
+
+    moderatedBy: review.moderatedBy?._id
+      ? {
+          _id: String(review.moderatedBy._id),
+          fullName: review.moderatedBy.fullName,
+        }
+      : null,
+
+    moderatedAt: review.moderatedAt || null,
+
+    createdAt: review.createdAt,
+
+    updatedAt: review.updatedAt,
+  };
+}
+
+// ADMIN REVIEW STATISTICS
+
+export async function getAdminReviewStats() {
+  const groups = await Review.aggregate([
+    {
+      $group: {
+        _id: "$status",
+        count: { $sum: 1 },
+      },
+    },
+  ]);
+
+  const stats = {
+    totalReviews: 0,
+    pendingReviews: 0,
+    approvedReviews: 0,
+    rejectedReviews: 0,
+  };
+
+  for (const group of groups) {
+    stats.totalReviews += group.count;
+
+    if (group._id === "pending") {
+      stats.pendingReviews = group.count;
+    }
+
+    if (group._id === "approved") {
+      stats.approvedReviews = group.count;
+    }
+
+    if (group._id === "rejected") {
+      stats.rejectedReviews = group.count;
+    }
+  }
+
+  return stats;
+}
+
+// ADMIN REVIEW LIST
+
+export async function listAdminReviews({
+  page = 1,
+  limit = 10,
+  search = "",
+  status = "all",
+  rating = "all",
+  sort = "newest",
+}) {
+  const filter = {};
+
+  if (status !== "all") {
+    filter.status = status;
+  }
+
+  if (rating !== "all") {
+    filter.rating = Number(rating);
+  }
+
+  if (search) {
+    const pattern = new RegExp(
+      escapeAdminReviewRegex(search),
+      "i"
+    );
+
+    const [customers, products] =
+      await Promise.all([
+        User.find({
+          $or: [
+            { fullName: pattern },
+            { email: pattern },
+          ],
+        })
+          .select("_id")
+          .lean(),
+
+        Product.find({
+          $or: [
+            { name: pattern },
+            { sku: pattern },
+          ],
+        })
+          .select("_id")
+          .lean(),
+      ]);
+
+    filter.$or = [
+      { title: pattern },
+
+      { comment: pattern },
+
+      {
+        customer: {
+          $in: customers.map(
+            (customer) => customer._id
+          ),
+        },
+      },
+
+      {
+        product: {
+          $in: products.map(
+            (product) => product._id
+          ),
+        },
+      },
+    ];
+  }
+
+  const sortOptions = {
+    newest: {
+      createdAt: -1,
+      _id: -1,
+    },
+
+    oldest: {
+      createdAt: 1,
+      _id: 1,
+    },
+
+    "rating-high": {
+      rating: -1,
+      createdAt: -1,
+      _id: -1,
+    },
+
+    "rating-low": {
+      rating: 1,
+      createdAt: -1,
+      _id: -1,
+    },
+  };
+
+  const [reviews, total, stats] =
+    await Promise.all([
+      Review.find(filter)
+        .select(
+          "customer product rating title comment status isVerifiedPurchase rejectionReason moderatedBy moderatedAt createdAt updatedAt"
+        )
+        .populate(
+          "customer",
+          "fullName email"
+        )
+        .populate(
+          "product",
+          "name slug sku images"
+        )
+        .populate(
+          "moderatedBy",
+          "fullName"
+        )
+        .sort(sortOptions[sort])
+        .skip((page - 1) * limit)
+        .limit(limit)
+        .lean(),
+
+      Review.countDocuments(filter),
+
+      getAdminReviewStats(),
+    ]);
+
+  const totalPages = Math.ceil(
+    total / limit
+  );
+
+  return {
+    reviews: reviews.map(
+      serializeAdminReview
+    ),
+
+    stats,
+
+    pagination: {
+      page,
+      limit,
+      total,
+      totalPages,
+
+      hasNextPage:
+        page < totalPages,
+
+      hasPreviousPage:
+        page > 1,
+    },
+  };
+}
+
+// ADMIN REVIEW DETAILS
+
+export async function findAdminReview(reviewId) {
+  const review = await Review.findById(reviewId)
+    .populate("customer", "fullName email")
+    .populate("product", "name slug sku images")
+    .populate("moderatedBy", "fullName")
+    .populate(
+      "moderationHistory.moderator",
+      "fullName"
+    )
+    .lean();
+
+  if (!review) {
+    throw adminReviewError(
+      404,
+      "REVIEW_NOT_FOUND",
+      "Review not found."
+    );
+  }
+
+  return {
+    ...serializeAdminReview(review),
+
+    moderationHistory:
+      (review.moderationHistory || []).map(
+        (entry) => ({
+          previousStatus: entry.previousStatus,
+
+          status: entry.status,
+
+          reason: entry.reason || "",
+
+          moderatedAt: entry.moderatedAt,
+
+          moderator: entry.moderator?._id
+            ? {
+                _id: String(entry.moderator._id),
+                fullName:
+                  entry.moderator.fullName,
+              }
+            : null,
+        })
+      ),
+  };
+}
+
+// ACQUIRE PRODUCT RATING WRITE LOCK
+//
+// Every operation that changes rating statistics
+// must acquire this lock inside its transaction.
+
+export async function lockProductRating(
+  productId,
+  session
+) {
+  if (!session?.inTransaction()) {
+    throw new Error(
+      "Product rating lock requires an active transaction."
+    );
+  }
+
+  const product =
+    await Product.findOneAndUpdate(
+      { _id: productId },
+
+      {
+        $inc: {
+          ratingRevision: 1,
+        },
+      },
+
+      {
+        session,
+        returnDocument: "after",
+      }
+    ).select("_id");
+
+  if (!product) {
+    throw adminReviewError(
+      409,
+      "PRODUCT_NOT_FOUND",
+      "The reviewed product no longer exists."
+    );
+  }
+}
+
+// RECALCULATE APPROVED PRODUCT RATINGS
+
+export async function recalculateProductRating(
+  productId,
+  session
+) {
+  if (!session?.inTransaction()) {
+    throw new Error(
+      "Rating recalculation requires an active transaction."
+    );
+  }
+
+  const groups = await Review.aggregate([
+    {
+      $match: {
+        product: new mongoose.Types.ObjectId(
+          String(productId)
+        ),
+
+        status: "approved",
+
+        isVerifiedPurchase: true,
+      },
+    },
+
+    {
+      $group: {
+        _id: "$rating",
+        count: { $sum: 1 },
+      },
+    },
+  ]).session(session);
+
+  const ratingDistribution = {
+    1: 0,
+    2: 0,
+    3: 0,
+    4: 0,
+    5: 0,
+  };
+
+  let reviewCount = 0;
+
+  let totalRating = 0;
+
+  for (const group of groups) {
+    const rating = Number(group._id);
+
+    if (
+      !Number.isInteger(rating) ||
+      rating < 1 ||
+      rating > 5
+    ) {
+      throw new Error(
+        "Invalid rating found in approved reviews."
+      );
+    }
+
+    ratingDistribution[rating] =
+      group.count;
+
+    reviewCount += group.count;
+
+    totalRating += rating * group.count;
+  }
+
+  const averageRating = reviewCount
+    ? Number(
+        (totalRating / reviewCount).toFixed(2)
+      )
+    : 0;
+
+  const result = await Product.updateOne(
+    { _id: productId },
+
+    {
+      $set: {
+        averageRating,
+        reviewCount,
+        ratingDistribution,
+      },
+    },
+
+    { session }
+  );
+
+  if (result.matchedCount !== 1) {
+    throw adminReviewError(
+      409,
+      "PRODUCT_NOT_FOUND",
+      "Unable to update product rating."
+    );
+  }
+
+  return {
+    productId: String(productId),
+    averageRating,
+    reviewCount,
+    ratingDistribution,
+  };
+}
+
+// INDIVIDUAL AND BULK MODERATION
+
+export async function moderateReviews({
+  reviewIds,
+  status,
+  reason = "",
+  moderatorId,
+}) {
+  if (
+    !Array.isArray(reviewIds) ||
+    reviewIds.length < 1 ||
+    reviewIds.length > 50 ||
+    !reviewIds.every(
+      (id) => /^[a-f0-9]{24}$/i.test(String(id))
+    )
+  ) {
+    throw adminReviewError(
+      400,
+      "INVALID_REVIEW_IDS",
+      "Select between 1 and 50 valid reviews."
+    );
+  }
+
+  if (
+    !["approved", "rejected"].includes(status)
+  ) {
+    throw adminReviewError(
+      400,
+      "INVALID_MODERATION_STATUS",
+      "Invalid moderation status."
+    );
+  }
+
+  if (typeof reason !== "string") {
+    throw adminReviewError(
+      400,
+      "INVALID_REJECTION_REASON",
+      "Invalid rejection reason."
+    );
+  }
+
+  const cleanReason =
+    status === "rejected"
+      ? reason.trim()
+      : "";
+
+  if (
+    status === "rejected" &&
+    (
+      cleanReason.length < 5 ||
+      cleanReason.length > 500
+    )
+  ) {
+    throw adminReviewError(
+      400,
+      "INVALID_REJECTION_REASON",
+      "Rejection reason must contain 5–500 characters."
+    );
+  }
+
+  const uniqueIds = [
+    ...new Set(
+      reviewIds.map(
+        (id) => String(id).toLowerCase()
+      )
+    ),
+  ];
+
+  const session =
+    await mongoose.startSession();
+
+  try {
+    return await session.withTransaction(
+      async () => {
+        const moderator =
+          await User.findOne({
+            _id: moderatorId,
+            role: "admin",
+            isActive: true,
+          })
+            .select("_id")
+            .session(session);
+
+        if (!moderator) {
+          throw adminReviewError(
+            403,
+            "MODERATION_FORBIDDEN",
+            "You cannot moderate reviews."
+          );
+        }
+
+        const reviews = await Review.find({
+          _id: {
+            $in: uniqueIds,
+          },
+        }).session(session);
+
+        if (
+          reviews.length !== uniqueIds.length
+        ) {
+          throw adminReviewError(
+            404,
+            "REVIEW_NOT_FOUND",
+            "One or more selected reviews no longer exist."
+          );
+        }
+
+        // Do not approve unverified reviews.
+
+        if (
+          status === "approved" &&
+          reviews.some(
+            (review) =>
+              review.isVerifiedPurchase !== true
+          )
+        ) {
+          throw adminReviewError(
+            409,
+            "UNVERIFIED_REVIEW",
+            "Unverified reviews cannot be approved."
+          );
+        }
+
+        const changedReviews = reviews.filter(
+          (review) =>
+            review.status !== status ||
+            (
+              status === "rejected" &&
+              review.rejectionReason !== cleanReason
+            )
+        );
+
+        const productIds = [
+          ...new Set(
+            changedReviews.map(
+              (review) => String(review.product)
+            )
+          ),
+        ].sort();
+
+        // Acquire locks in a consistent order.
+
+        for (const productId of productIds) {
+          await lockProductRating(
+            productId,
+            session
+          );
+        }
+
+        const now = new Date();
+
+        for (const review of changedReviews) {
+          const previousStatus = review.status;
+
+          review.status = status;
+
+          review.moderatedBy = moderatorId;
+
+          review.moderatedAt = now;
+
+          review.rejectionReason = cleanReason;
+
+          review.moderationHistory.push({
+            previousStatus,
+            status,
+            moderator: moderatorId,
+            reason: cleanReason,
+            moderatedAt: now,
+          });
+
+          await review.save({ session });
+        }
+
+        const productRatings = [];
+
+        for (const productId of productIds) {
+          productRatings.push(
+            await recalculateProductRating(
+              productId,
+              session
+            )
+          );
+        }
+
+        return {
+          requestedCount: uniqueIds.length,
+
+          modifiedCount: changedReviews.length,
+
+          unchangedCount:
+            uniqueIds.length -
+            changedReviews.length,
+
+          status,
+
+          productRatings,
+        };
+      },
+
+      {
+        readPreference: "primary",
+
+        readConcern: {
+          level: "snapshot",
+        },
+
+        writeConcern: {
+          w: "majority",
+        },
+      }
+    );
+  } finally {
+    await session.endSession();
+  }
+}
