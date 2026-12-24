@@ -23,6 +23,8 @@ import {
   Boxes,
 } from "lucide-react";
 
+import ProductRating from "../../components/common/ProductRating";
+
 import {
   getProducts,
   getProductStats,
@@ -203,7 +205,7 @@ function ProductTable({
 }) {
   return (
     <div className="overflow-x-auto">
-      <table className="w-full min-w-[1000px] text-left text-sm">
+      <table className="w-full min-w-[1120px] text-left text-sm">
         <thead className="border-y border-[#E2E7E2] bg-[#F8F9F7] text-xs uppercase tracking-wide text-gray-500">
           <tr>
             {[
@@ -211,6 +213,7 @@ function ProductTable({
               "Category",
               "Price",
               "Stock",
+              "Rating",
               "Status",
               "Actions",
             ].map((label) => (
@@ -272,6 +275,14 @@ function ProductTable({
 
               <td className="px-5 py-4">
                 <StockBadge product={product} />
+              </td>
+
+              <td className="px-5 py-4">
+                <ProductRating
+                  averageRating={product.averageRating}
+                  reviewCount={product.reviewCount}
+                  size={13}
+                />
               </td>
 
               <td className="px-5 py-4">
@@ -524,6 +535,8 @@ export default function AdminProducts() {
   const [status, setStatus] = useState("");
   const [stockStatus, setStockStatus] =
     useState("");
+  const [minRating, setMinRating] =
+    useState("");
   const [sort, setSort] = useState("newest");
 
   const [page, setPage] = useState(1);
@@ -565,6 +578,8 @@ export default function AdminProducts() {
               status: status || undefined,
               stockStatus:
                 stockStatus || undefined,
+              minRating:
+                minRating || undefined,
               sort,
               page,
               limit,
@@ -616,6 +631,7 @@ export default function AdminProducts() {
     category,
     status,
     stockStatus,
+    minRating,
     sort,
     page,
     limit,
@@ -633,6 +649,7 @@ export default function AdminProducts() {
     setCategory("");
     setStatus("");
     setStockStatus("");
+    setMinRating("");
     setSort("newest");
     setPage(1);
   }
@@ -736,7 +753,7 @@ export default function AdminProducts() {
             </button>
           </div>
 
-          <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-5">
+          <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-6">
             <div className="relative">
               <Search
                 size={17}
@@ -821,6 +838,25 @@ export default function AdminProducts() {
             </select>
 
             <select
+              aria-label="Filter by minimum rating"
+              value={minRating}
+              onChange={(event) =>
+                changeFilter(
+                  setMinRating,
+                  event.target.value
+                )
+              }
+              className={inputClass}
+            >
+              <option value="">All Ratings</option>
+              <option value="1">1 star &amp; up</option>
+              <option value="2">2 stars &amp; up</option>
+              <option value="3">3 stars &amp; up</option>
+              <option value="4">4 stars &amp; up</option>
+              <option value="5">5 stars</option>
+            </select>
+
+            <select
               aria-label="Sort products"
               value={sort}
               onChange={(event) =>
@@ -851,6 +887,12 @@ export default function AdminProducts() {
               </option>
               <option value="stock-asc">
                 Lowest Stock
+              </option>
+              <option value="rating-high">
+                Highest Rated
+              </option>
+              <option value="most-reviewed">
+                Most Reviewed
               </option>
             </select>
           </div>

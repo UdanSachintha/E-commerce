@@ -20,6 +20,7 @@ import useCart from "../../hooks/useCart";
 
 import useAuth from "../../hooks/useAuth";
 import WishlistButton from "./WishlistButton";
+import ProductRating from "./ProductRating";
 
 function formatCurrency(value) {
   return `Rs. ${Number(value || 0).toLocaleString(
@@ -247,6 +248,13 @@ export default function ShopProductCard({
         >
           {product.name}
         </Link>
+
+        <ProductRating
+          averageRating={product.averageRating}
+          reviewCount={product.reviewCount}
+          size={14}
+          className="mt-2"
+        />
 
         <div
           className="mt-3 flex flex-wrap

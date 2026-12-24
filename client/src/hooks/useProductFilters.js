@@ -13,6 +13,25 @@ const readPrice = (value) => {
     : "";
 };
 
+function parseMinRating(value) {
+  if (
+    typeof value !== "string" ||
+    !/^\d(?:\.\d{1,2})?$/.test(value)
+  ) {
+    return 0;
+  }
+
+  const rating = Number(value);
+
+  return (
+    Number.isFinite(rating) &&
+    rating >= 0 &&
+    rating <= 5
+  )
+    ? rating
+    : 0;
+}
+
 export default function useProductFilters() {
   const [searchParams, setSearchParams] =
     useSearchParams();
@@ -30,6 +49,9 @@ export default function useProductFilters() {
     ),
     maxPrice: readPrice(
       searchParams.get("maxPrice")
+    ),
+    minRating: parseMinRating(
+      searchParams.get("minRating")
     ),
     inStock:
       searchParams.get("inStock") === "true",
@@ -82,6 +104,27 @@ export default function useProductFilters() {
     });
   };
 
+  const setMinRating = (value) => {
+    const rating = parseMinRating(
+      String(value)
+    );
+
+    setSearchParams((previous) => {
+      const next =
+        new URLSearchParams(previous);
+
+      if (rating > 0) {
+        next.set("minRating", String(rating));
+      } else {
+        next.delete("minRating");
+      }
+
+      next.delete("page");
+
+      return next;
+    });
+  };
+
   // Remove a selected filter
 
   const removeFilter = (key) => {
@@ -101,12 +144,15 @@ export default function useProductFilters() {
   ).filter(
     ([key, value]) =>
       key !== "sort" &&
+      key !== "minRating" &&
       value !== "" &&
       value !== false
-  ).length;
+  ).length + (filters.minRating > 0 ? 1 : 0);
 
   return {
     filters,
+    minRating: filters.minRating,
+    setMinRating,
     updateFilter,
     updateFilters,
     removeFilter,

@@ -5,10 +5,16 @@ import api from "./api";
 // ADMIN PRODUCT APIs
 // ==========================================
 
-export async function getProducts(params = {}) {
+export async function getProducts(
+  params = {},
+  signal
+) {
   const response = await api.get(
     "/admin/products",
-    { params }
+    {
+      params,
+      signal,
+    }
   );
 
   return response.data;
@@ -154,7 +160,8 @@ export async function getPublicProducts(
 }
 
 export async function getAllPublicProducts(
-  signal
+  signal,
+  params = {}
 ) {
   const products = [];
   let page = 1;
@@ -162,7 +169,7 @@ export async function getAllPublicProducts(
 
   do {
     const response = await getPublicProducts(
-      { page, limit: 100 },
+      { ...params, page, limit: 100 },
       signal
     );
 
@@ -189,11 +196,15 @@ export async function getAllPublicProducts(
 }
 
 export async function getFeaturedProducts(
-  params = {}
+  params = {},
+  signal
 ) {
   const response = await api.get(
     "/products/featured",
-    { params }
+    {
+      params,
+      signal,
+    }
   );
 
   return response.data;

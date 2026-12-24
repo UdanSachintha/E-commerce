@@ -565,6 +565,8 @@ export const validateProductQuery = [
       "price-desc",
       "stock-asc",
       "stock-desc",
+      "rating-high",
+      "most-reviewed",
     ]),
 
   query("minPrice")
@@ -590,6 +592,23 @@ export const validateProductQuery = [
     })
     .withMessage(
       "Maximum price cannot be lower than minimum price."
+    ),
+
+  query("minRating")
+    .optional()
+    .isFloat({
+      min: 0,
+      max: 5,
+    })
+    .bail()
+    .custom((value) => {
+      const decimalPlaces =
+        String(value).split(".")[1]?.length || 0;
+
+      return decimalPlaces <= 2;
+    })
+    .withMessage(
+      "Minimum rating must be between 0 and 5 with at most 2 decimal places."
     ),
 
   validateRequest,

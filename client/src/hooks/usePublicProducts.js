@@ -77,22 +77,29 @@ function formatPublicProduct(product) {
   };
 }
 
-export default function usePublicProducts() {
+export default function usePublicProducts(
+  query = {}
+) {
   const [products, setProducts] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
+
+  const queryKey = JSON.stringify(query);
 
   useEffect(() => {
     const controller = new AbortController();
 
     async function loadProducts() {
+      const params = JSON.parse(queryKey);
+
       setLoading(true);
       setError("");
 
       try {
         const response =
           await getAllPublicProducts(
-            controller.signal
+            controller.signal,
+            params
           );
 
         if (!controller.signal.aborted) {
@@ -118,7 +125,7 @@ export default function usePublicProducts() {
     loadProducts();
 
     return () => controller.abort();
-  }, []);
+  }, [queryKey]);
 
   return { products, loading, error };
 }
