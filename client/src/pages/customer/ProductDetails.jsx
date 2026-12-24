@@ -1,6 +1,11 @@
 import { Minus, Plus, ArrowLeft, ArrowRight, PackageSearch, ChevronLeft, ChevronRight, Maximize2, X, ShoppingBag, Truck, ShieldCheck, PackageCheck, Check, LoaderCircle, CheckCircle2 } from "lucide-react";
 import { useEffect, useState } from "react";
-import { Link, useParams, useNavigate } from "react-router-dom";
+import {
+  Link,
+  useParams,
+  useNavigate,
+  useLocation,
+} from "react-router-dom";
 import { motion, useReducedMotion } from "framer-motion";
 import toast from "react-hot-toast";
 import formatCurrency from "../../utils/formatCurrency";
@@ -10,14 +15,18 @@ import useCart from "../../hooks/useCart";
 import useAuth from "../../hooks/useAuth";
 import usePublicProducts from "../../hooks/usePublicProducts";
 import WishlistButton from "../../components/common/WishlistButton";
+import ProductRating from "../../components/common/ProductRating";
 
 import useProductReviews from "../../hooks/useProductReviews";
 import useCustomerReviews from "../../hooks/useCustomerReviews";
+import { getPublicProduct } from "../../services/productApi";
 
 import ProductReviews from "../../components/account/ProductReviews";
 
 export default function ProductDetails() {
   const { id } = useParams();
+  const [ratingOverride, setRatingOverride] =
+    useState(null);
 
   const reduceMotion = useReducedMotion();
 
@@ -69,6 +78,89 @@ const customerReviewState =
       document.title = previousTitle;
     };
   }, [product]);
+
+  useEffect(() => {
+    if (!product?._id || !product.slug) {
+      return undefined;
+    }
+
+    const controller = new AbortController();
+    const productId = String(product._id);
+
+    async function refreshRating(event) {
+      const changedProductId =
+        event?.detail?.productId ??
+        event?.data?.productId;
+
+      if (
+        String(changedProductId) !== productId
+      ) {
+        return;
+      }
+
+      try {
+        const response = await getPublicProduct(
+          product.slug,
+          controller.signal
+        );
+
+        setRatingOverride({
+          productId,
+          averageRating:
+            response.product.averageRating,
+          reviewCount:
+            response.product.reviewCount,
+          ratingDistribution:
+            response.product.ratingDistribution,
+        });
+      } catch (refreshError) {
+        if (
+          refreshError.code !== "ERR_CANCELED" &&
+          refreshError.name !== "CanceledError" &&
+          refreshError.name !== "AbortError"
+        ) {
+          console.error(
+            "Unable to refresh product rating:",
+            refreshError
+          );
+        }
+      }
+    }
+
+    const handleCustomEvent = (event) => {
+      void refreshRating(event);
+    };
+
+    window.addEventListener(
+      "velora:review-changed",
+      handleCustomEvent
+    );
+
+    let channel;
+
+    if (typeof BroadcastChannel !== "undefined") {
+      try {
+        channel = new BroadcastChannel(
+          "velora-review-sync"
+        );
+        channel.onmessage = handleCustomEvent;
+      } catch (channelError) {
+        console.error(
+          "Unable to listen for review updates:",
+          channelError
+        );
+      }
+    }
+
+    return () => {
+      controller.abort();
+      window.removeEventListener(
+        "velora:review-changed",
+        handleCustomEvent
+      );
+      channel?.close();
+    };
+  }, [product?._id, product?.slug]);
 
   if (loading) {
     return (
@@ -171,7 +263,19 @@ const customerReviewState =
 
   // Combine basic and detailed product information
 
-  const completeProduct = product;
+  const completeProduct =
+    ratingOverride?.productId ===
+    String(product._id)
+      ? {
+          ...product,
+          averageRating:
+            ratingOverride.averageRating,
+          reviewCount:
+            ratingOverride.reviewCount,
+          ratingDistribution:
+            ratingOverride.ratingDistribution,
+        }
+      : product;
 
   return (
     <motion.div
@@ -625,6 +729,17 @@ function ProductInformation({
           {product.name}
         </h1>
 
+        <Link
+          to={`/products/${product.slug}#product-reviews`}
+          className="mt-3 inline-flex rounded-md focus:outline-none focus-visible:ring-2 focus-visible:ring-[#1F483A]"
+          aria-label="View product reviews"
+        >
+          <ProductRating
+            averageRating={product.averageRating}
+            reviewCount={product.reviewCount}
+          />
+        </Link>
+
       </div>
 
       {/* Product pricing */}
@@ -1039,6 +1154,33 @@ function ProductDetailsTabs({
 }) {
   const [activeTab, setActiveTab] =
     useState("Description");
+  const location = useLocation();
+
+  useEffect(() => {
+    if (location.hash === "#product-reviews") {
+      setActiveTab("Reviews");
+    }
+  }, [location.hash]);
+
+  useEffect(() => {
+    if (
+      location.hash !== "#product-reviews" ||
+      activeTab !== "Reviews"
+    ) {
+      return undefined;
+    }
+
+    const frame = requestAnimationFrame(() => {
+      document
+        .getElementById("product-reviews")
+        ?.scrollIntoView({
+          behavior: "smooth",
+          block: "start",
+        });
+    });
+
+    return () => cancelAnimationFrame(frame);
+  }, [activeTab, location.hash]);
 
   return (
     <section className="overflow-hidden
@@ -1229,12 +1371,17 @@ function ProductDetailsTabs({
         {/* Reviews */}
 
         {activeTab === "Reviews" && (
-          <ProductReviews
-            product={product}
-            reviewState={reviewState}
-            customerReviewState={customerReviewState}
-            customerId={customerId}
-          />
+          <section
+            id="product-reviews"
+            className="scroll-mt-28"
+          >
+            <ProductReviews
+              product={product}
+              reviewState={reviewState}
+              customerReviewState={customerReviewState}
+              customerId={customerId}
+            />
+          </section>
         )}
 
       </div>
