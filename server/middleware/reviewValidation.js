@@ -373,3 +373,267 @@ export function validateCustomerReviewQuery(
     next(error);
   }
 }
+
+const ADMIN_REVIEW_STATUSES = [
+  "all",
+  "pending",
+  "approved",
+  "rejected",
+];
+
+const ADMIN_REVIEW_SORT_OPTIONS = [
+  "newest",
+  "oldest",
+  "rating-high",
+  "rating-low",
+];
+
+function invalidAdminReview(
+  res,
+  message
+) {
+  return res.status(400).json({
+    success: false,
+    code: "VALIDATION_ERROR",
+    message,
+  });
+}
+
+export function validateAdminReviewId(
+  req,
+  res,
+  next
+) {
+  if (
+    !/^[a-f0-9]{24}$/i.test(
+      req.params.id || ""
+    )
+  ) {
+    return invalidAdminReview(
+      res,
+      "Invalid review identifier."
+    );
+  }
+
+  next();
+}
+
+export function validateAdminReviewQuery(
+  req,
+  res,
+  next
+) {
+  const {
+    page = "1",
+    limit = "10",
+    search = "",
+    status = "all",
+    rating = "all",
+    sort = "newest",
+  } = req.query;
+
+  if (
+    typeof page !== "string" ||
+    !/^[1-9]\d*$/.test(page) ||
+    Number(page) > 10000
+  ) {
+    return invalidAdminReview(
+      res,
+      "Invalid page number."
+    );
+  }
+
+  if (
+    typeof limit !== "string" ||
+    !/^[1-9]\d*$/.test(limit) ||
+    Number(limit) > 50
+  ) {
+    return invalidAdminReview(
+      res,
+      "Limit must be between 1 and 50."
+    );
+  }
+
+  if (
+    typeof search !== "string" ||
+    search.trim().length > 100
+  ) {
+    return invalidAdminReview(
+      res,
+      "Search must not exceed 100 characters."
+    );
+  }
+
+  if (
+    !ADMIN_REVIEW_STATUSES.includes(status)
+  ) {
+    return invalidAdminReview(
+      res,
+      "Invalid review status."
+    );
+  }
+
+  if (
+    !["all", "1", "2", "3", "4", "5"]
+      .includes(rating)
+  ) {
+    return invalidAdminReview(
+      res,
+      "Invalid rating filter."
+    );
+  }
+
+  if (
+    !ADMIN_REVIEW_SORT_OPTIONS.includes(sort)
+  ) {
+    return invalidAdminReview(
+      res,
+      "Invalid sort option."
+    );
+  }
+
+  req.validatedAdminReviewQuery = {
+    page: Number(page),
+    limit: Number(limit),
+    search: search.trim(),
+    status,
+    rating,
+    sort,
+  };
+
+  next();
+}
+
+export function validateReviewModeration(
+  req,
+  res,
+  next
+) {
+  const body = req.body;
+
+  if (
+    !body ||
+    typeof body !== "object" ||
+    Array.isArray(body)
+  ) {
+    return invalidAdminReview(
+      res,
+      "Invalid request body."
+    );
+  }
+
+  const allowedFields = [
+    "status",
+    "reason",
+  ];
+
+  if (
+    Object.keys(body).some(
+      (key) => !allowedFields.includes(key)
+    )
+  ) {
+    return invalidAdminReview(
+      res,
+      "Unsupported moderation fields."
+    );
+  }
+
+  const {
+    status,
+    reason = "",
+  } = body;
+
+  if (
+    !["approved", "rejected"].includes(status)
+  ) {
+    return invalidAdminReview(
+      res,
+      "Status must be approved or rejected."
+    );
+  }
+
+  if (
+    typeof reason !== "string" ||
+    reason.trim().length > 500
+  ) {
+    return invalidAdminReview(
+      res,
+      "Invalid rejection reason."
+    );
+  }
+
+  if (
+    status === "rejected" &&
+    reason.trim().length < 5
+  ) {
+    return invalidAdminReview(
+      res,
+      "Rejection reason must contain at least 5 characters."
+    );
+  }
+
+  req.validatedModeration = {
+    status,
+
+    reason:
+      status === "rejected"
+        ? reason.trim()
+        : "",
+  };
+
+  next();
+}
+
+export function validateBulkReviewModeration(
+  req,
+  res,
+  next
+) {
+  if (
+    !req.body ||
+    typeof req.body !== "object" ||
+    Array.isArray(req.body)
+  ) {
+    return invalidAdminReview(
+      res,
+      "Invalid request body."
+    );
+  }
+
+  const {
+    reviewIds,
+    ...moderation
+  } = req.body;
+
+  if (
+    !Array.isArray(reviewIds) ||
+    reviewIds.length < 1 ||
+    reviewIds.length > 50 ||
+    !reviewIds.every(
+      (id) =>
+        typeof id === "string" &&
+        /^[a-f0-9]{24}$/i.test(id)
+    )
+  ) {
+    return invalidAdminReview(
+      res,
+      "Select between 1 and 50 valid reviews."
+    );
+  }
+
+  req.validatedReviewIds = [
+    ...new Set(
+      reviewIds.map(
+        (id) => id.toLowerCase()
+      )
+    ),
+  ];
+
+  req.body = moderation;
+
+  return validateReviewModeration(
+    req,
+    res,
+    next
+  );
+}

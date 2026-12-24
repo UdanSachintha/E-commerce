@@ -177,3 +177,66 @@ export async function getOrderReviewEligibility(
 
   return response.data;
 }
+
+// ADMIN REVIEW APIs
+
+export async function getAdminReviews(
+  params = {},
+  signal
+) {
+  const response = await api.get(
+    "/admin/reviews",
+    {
+      params,
+      signal,
+    }
+  );
+
+  return response.data;
+}
+
+export async function getAdminReviewStats(
+  signal
+) {
+  const response = await api.get(
+    "/admin/reviews/stats",
+    { signal }
+  );
+
+  return response.data;
+}
+
+export async function getAdminReviewById(
+  reviewId,
+  signal
+) {
+  const response = await api.get(
+    `/admin/reviews/${encodeURIComponent(reviewId)}`,
+    { signal }
+  );
+
+  return response.data;
+}
+
+export async function moderateAdminReview(
+  reviewId,
+  data
+) {
+  const response = await api.patch(
+    `/admin/reviews/${encodeURIComponent(reviewId)}/status`,
+    data
+  );
+
+  return response.data;
+}
+
+export async function bulkModerateAdminReviews(
+  data
+) {
+  const response = await api.patch(
+    "/admin/reviews/bulk-status",
+    data
+  );
+
+  return response.data;
+}

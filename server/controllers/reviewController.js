@@ -12,6 +12,10 @@ import {
   createCustomerReview,
   updateCustomerReview,
   deleteCustomerReview,
+  listAdminReviews,
+  findAdminReview,
+  getAdminReviewStats,
+  moderateReviews,
 } from "../services/reviewService.js";
 
 import {
@@ -969,5 +973,199 @@ export async function updateReviewStatus(
     });
   } catch (error) {
     return next(error);
+  }
+}
+
+function setAdminReviewHeaders(res) {
+  res.set(
+    "Cache-Control",
+    "private, no-store"
+  );
+
+  res.vary("Cookie");
+}
+
+function handleAdminReviewError(
+  error,
+  res,
+  next
+) {
+  if (
+    [400, 403, 404, 409].includes(
+      error.status
+    )
+  ) {
+    return res.status(error.status).json({
+      success: false,
+
+      code:
+        error.code ||
+        "REVIEW_OPERATION_FAILED",
+
+      message: error.message,
+    });
+  }
+
+  if (error.name === "VersionError") {
+    return res.status(409).json({
+      success: false,
+
+      code: "REVIEW_CHANGED",
+
+      message:
+        "This review has changed. Refresh and try again.",
+    });
+  }
+
+  return next(error);
+}
+
+// GET /api/admin/reviews
+
+export async function getAdminReviews(
+  req,
+  res,
+  next
+) {
+  try {
+    setAdminReviewHeaders(res);
+
+    const result = await listAdminReviews(
+      req.validatedAdminReviewQuery
+    );
+
+    return res.status(200).json({
+      success: true,
+      ...result,
+    });
+  } catch (error) {
+    return handleAdminReviewError(
+      error,
+      res,
+      next
+    );
+  }
+}
+
+// GET /api/admin/reviews/stats
+
+export async function getReviewModerationStats(
+  req,
+  res,
+  next
+) {
+  try {
+    setAdminReviewHeaders(res);
+
+    const stats =
+      await getAdminReviewStats();
+
+    return res.status(200).json({
+      success: true,
+      stats,
+    });
+  } catch (error) {
+    return handleAdminReviewError(
+      error,
+      res,
+      next
+    );
+  }
+}
+
+// GET /api/admin/reviews/:id
+
+export async function getAdminReviewById(
+  req,
+  res,
+  next
+) {
+  try {
+    setAdminReviewHeaders(res);
+
+    const review =
+      await findAdminReview(req.params.id);
+
+    return res.status(200).json({
+      success: true,
+      review,
+    });
+  } catch (error) {
+    return handleAdminReviewError(
+      error,
+      res,
+      next
+    );
+  }
+}
+
+// PATCH /api/admin/reviews/:id/status
+
+export async function updateAdminReviewStatus(
+  req,
+  res,
+  next
+) {
+  try {
+    setAdminReviewHeaders(res);
+
+    const result = await moderateReviews({
+      reviewIds: [req.params.id],
+
+      ...req.validatedModeration,
+
+      moderatorId: req.user._id,
+    });
+
+    return res.status(200).json({
+      success: true,
+
+      message: result.modifiedCount
+        ? "Review moderated successfully."
+        : "Review already has the requested status.",
+
+      ...result,
+    });
+  } catch (error) {
+    return handleAdminReviewError(
+      error,
+      res,
+      next
+    );
+  }
+}
+
+// PATCH /api/admin/reviews/bulk-status
+
+export async function bulkUpdateAdminReviews(
+  req,
+  res,
+  next
+) {
+  try {
+    setAdminReviewHeaders(res);
+
+    const result = await moderateReviews({
+      reviewIds: req.validatedReviewIds,
+
+      ...req.validatedModeration,
+
+      moderatorId: req.user._id,
+    });
+
+    return res.status(200).json({
+      success: true,
+
+      message:
+        `${result.modifiedCount} review(s) updated successfully.`,
+
+      ...result,
+    });
+  } catch (error) {
+    return handleAdminReviewError(
+      error,
+      res,
+      next
+    );
   }
 }
