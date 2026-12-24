@@ -36,7 +36,19 @@ import {
   getReviewStats,
   updateReviewStatus,
   deleteReview,
+  getAdminReviews,
+  getAdminReviewById,
+  getReviewModerationStats,
+  updateAdminReviewStatus,
+  bulkUpdateAdminReviews,
 } from "../controllers/reviewController.js";
+
+import {
+  validateAdminReviewId,
+  validateAdminReviewQuery,
+  validateReviewModeration,
+  validateBulkReviewModeration,
+} from "../middleware/reviewValidation.js";
 
 import {
   getDashboard,
@@ -113,6 +125,37 @@ router.patch(
   validateOrderStatusUpdate,
 
   updateOrderStatus
+);
+
+router.get(
+  "/reviews/stats",
+  validateAdminReviewQuery,
+  getReviewModerationStats
+);
+
+router.get(
+  "/reviews",
+  validateAdminReviewQuery,
+  getAdminReviews
+);
+
+router.patch(
+  "/reviews/bulk-status",
+  validateBulkReviewModeration,
+  bulkUpdateAdminReviews
+);
+
+router.get(
+  "/reviews/:id",
+  validateAdminReviewId,
+  getAdminReviewById
+);
+
+router.patch(
+  "/reviews/:id/status",
+  validateAdminReviewId,
+  validateReviewModeration,
+  updateAdminReviewStatus
 );
 
 // CUSTOMERS
