@@ -150,6 +150,49 @@ const dimensionsSchema = new mongoose.Schema(
   }
 );
 
+const ratingDistributionSchema =
+  new mongoose.Schema(
+    {
+      "1": {
+        type: Number,
+        default: 0,
+        min: 0,
+        validate: Number.isInteger,
+      },
+
+      "2": {
+        type: Number,
+        default: 0,
+        min: 0,
+        validate: Number.isInteger,
+      },
+
+      "3": {
+        type: Number,
+        default: 0,
+        min: 0,
+        validate: Number.isInteger,
+      },
+
+      "4": {
+        type: Number,
+        default: 0,
+        min: 0,
+        validate: Number.isInteger,
+      },
+
+      "5": {
+        type: Number,
+        default: 0,
+        min: 0,
+        validate: Number.isInteger,
+      },
+    },
+    {
+      _id: false,
+    }
+  );
+
 // ==========================================
 // MAIN PRODUCT SCHEMA
 // ==========================================
@@ -495,6 +538,33 @@ images: {
       maxlength: 2000,
     },
 
+    averageRating: {
+      type: Number,
+      default: 0,
+      min: 0,
+      max: 5,
+    },
+
+    reviewCount: {
+      type: Number,
+      default: 0,
+      min: 0,
+      validate: Number.isInteger,
+    },
+
+    ratingDistribution: {
+      type: ratingDistributionSchema,
+      default: () => ({}),
+    },
+
+    ratingRevision: {
+      type: Number,
+      default: 0,
+      min: 0,
+      select: false,
+      validate: Number.isInteger,
+    },
+
     // ======================================
     // PRODUCT STATUS
     // ======================================
@@ -751,5 +821,6 @@ const Product = mongoose.model(
   "Product",
   productSchema
 );
+
 
 export default Product;
