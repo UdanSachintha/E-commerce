@@ -94,6 +94,41 @@ const reviewSchema = new mongoose.Schema(
       default: "",
     },
 
+    moderationHistory: [
+      {
+        _id: false,
+
+        previousStatus: {
+          type: String,
+          enum: ["pending", "approved", "rejected"],
+          required: true,
+        },
+
+        status: {
+          type: String,
+          enum: ["approved", "rejected"],
+          required: true,
+        },
+
+        moderator: {
+          type: mongoose.Schema.Types.ObjectId,
+          ref: "User",
+          required: true,
+        },
+
+        reason: {
+          type: String,
+          maxlength: 500,
+          default: "",
+        },
+
+        moderatedAt: {
+          type: Date,
+          default: Date.now,
+        },
+      },
+    ],
+
     isEdited: {
       type: Boolean,
       default: false,
