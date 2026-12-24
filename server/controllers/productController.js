@@ -56,6 +56,9 @@ const PUBLIC_FIELDS = [
   "stockStatus",
   "primaryImage",
   "isInStock",
+  "averageRating",
+  "reviewCount",
+  "ratingDistribution",
 ];
 
 const CATEGORY_FIELDS =
@@ -246,6 +249,11 @@ function formatPublicProduct(product) {
     ])
   );
 
+  Object.assign(
+    result,
+    serializeProductRating(data)
+  );
+
   result.images = (data.images || []).map(
     (image) => ({
       _id: image._id,
@@ -389,9 +397,16 @@ async function buildFilters(
     });
   }
 
-  return conditions.length
+  let filters = conditions.length
     ? { $and: conditions }
     : {};
+
+  filters = applyRatingFilter(
+    filters,
+    Number(query.minRating || 0)
+  );
+
+  return filters;
 }
 
 async function getProductList(
@@ -425,6 +440,7 @@ async function getProductList(
   };
 
   const sort =
+    getRatingSort(query.sort) ||
     sortOptions[query.sort] ||
     sortOptions.newest;
 
@@ -1034,4 +1050,83 @@ export async function getPublicProduct(
   } catch (error) {
     return handleError(error, res, next);
   }
+}
+
+function applyRatingFilter(
+  filter,
+  minRating = 0
+) {
+  if (minRating > 0) {
+    filter.averageRating = {
+      $gte: minRating,
+    };
+
+    filter.reviewCount = {
+      $gt: 0,
+    };
+  }
+
+  return filter;
+}
+
+function getRatingSort(sort) {
+  switch (sort) {
+    case "rating-high":
+      return {
+        averageRating: -1,
+        reviewCount: -1,
+        _id: -1,
+      };
+
+    case "most-reviewed":
+      return {
+        reviewCount: -1,
+        averageRating: -1,
+        _id: -1,
+      };
+
+    default:
+      return null;
+  }
+}
+
+function serializeProductRating(product) {
+  const average = Number(
+    product.averageRating || 0
+  );
+
+  const count = Number(
+    product.reviewCount || 0
+  );
+
+  return {
+    averageRating:
+      Number.isFinite(average)
+        ? Math.min(5, Math.max(0, average))
+        : 0,
+
+    reviewCount:
+      Number.isSafeInteger(count) &&
+      count >= 0
+        ? count
+        : 0,
+
+    ratingDistribution:
+      Object.fromEntries(
+        [1, 2, 3, 4, 5].map((rating) => {
+          const value = Number(
+            product.ratingDistribution?.[rating] || 0
+          );
+
+          return [
+            rating,
+
+            Number.isSafeInteger(value) &&
+            value >= 0
+              ? value
+              : 0,
+          ];
+        })
+      ),
+  };
 }
