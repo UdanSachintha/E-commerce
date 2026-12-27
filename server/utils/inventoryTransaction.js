@@ -9,7 +9,9 @@ import {
   groupOrderItems,
 } from "./orderPlacementUtils.js";
 
-// REQUIRE ACTIVE TRANSACTION
+import {
+  queueStockChanged,
+} from "../services/notificationEventService.js";
 
 function requireTransaction(session) {
   if (!session || !session.inTransaction()) {
@@ -18,8 +20,6 @@ function requireTransaction(session) {
     );
   }
 }
-
-// CREATE STOCK MOVEMENT
 
 async function createStockMovement({
   productId,
@@ -36,40 +36,33 @@ async function createStockMovement({
   const movementKey =
     `${order._id}:${productId}:${type}`;
 
-  await StockMovement.create(
-    [
-      {
-        product: productId,
+  const movements =
+    await StockMovement.create(
+      [
+        {
+          product: productId,
+          type:
+            type === "order-deduction"
+              ? "decrease"
+              : "increase",
+          quantity,
+          previousStock,
+          newStock,
+          reason:
+            type === "order-deduction"
+              ? "Customer order placed"
+              : "Order cancelled",
+          performedBy: actorId,
+          order: order._id,
+          orderNumber: order.orderNumber,
+          movementKey,
+        },
+      ],
+      { session }
+    );
 
-        type: type === "order-deduction" ? "decrease" : "increase",
-
-        quantity,
-
-        previousStock,
-
-        newStock,
-
-        reason:
-          type === "order-deduction"
-            ? "Customer order placed"
-            : "Order cancelled",
-
-        performedBy: actorId,
-
-        order: order._id,
-
-        orderNumber: order.orderNumber,
-
-        movementKey,
-      },
-    ],
-    {
-      session,
-    }
-  );
+  return movements[0];
 }
-
-// DEDUCT STOCK
 
 export async function deductOrderInventory({
   order,
@@ -93,25 +86,17 @@ export async function deductOrderInventory({
       await Product.findOneAndUpdate(
         {
           _id: item.productId,
-
           isActive: true,
-
-          stock: {
-            $gte: item.quantity,
-          },
+          stock: { $gte: item.quantity },
         },
-
         {
           $inc: {
             stock: -item.quantity,
-
             __v: 1,
           },
         },
-
         {
           session,
-
           new: false,
         }
       );
@@ -124,36 +109,43 @@ export async function deductOrderInventory({
       );
     }
 
-    await createStockMovement({
-      productId: item.productId,
+    const newStock =
+      previousProduct.stock - item.quantity;
 
-      type: "order-deduction",
+    const movement =
+      await createStockMovement({
+        productId: item.productId,
+        type: "order-deduction",
+        quantity: item.quantity,
+        previousStock: previousProduct.stock,
+        newStock,
+        order,
+        actorId,
+        session,
+      });
 
-      quantity: item.quantity,
-
+    await queueStockChanged({
+      product: {
+        _id: previousProduct._id,
+        name: previousProduct.name,
+        sku: previousProduct.sku,
+        stock: newStock,
+        lowStockThreshold:
+          previousProduct.lowStockThreshold,
+      },
       previousStock: previousProduct.stock,
-
-      newStock:
-        previousProduct.stock - item.quantity,
-
-      order,
-
-      actorId,
-
+      previousThreshold:
+        previousProduct.lowStockThreshold,
+      movementId: movement._id,
       session,
     });
   }
 
   order.inventory.deducted = true;
-
   order.inventory.deductedAt = new Date();
-
   order.inventory.restored = false;
-
   order.inventory.restoredAt = null;
 }
-
-// RESTORE STOCK
 
 export async function restoreOrderInventory({
   order,
@@ -162,13 +154,9 @@ export async function restoreOrderInventory({
 }) {
   requireTransaction(session);
 
-  // Legacy orders may not have deducted inventory.
-
   if (!order.inventory?.deducted) {
     return false;
   }
-
-  // Prevent duplicate stock restoration.
 
   if (order.inventory.restored) {
     return false;
@@ -179,21 +167,15 @@ export async function restoreOrderInventory({
   for (const item of products) {
     const previousProduct =
       await Product.findOneAndUpdate(
-        {
-          _id: item.productId,
-        },
-
+        { _id: item.productId },
         {
           $inc: {
             stock: item.quantity,
-
             __v: 1,
           },
         },
-
         {
           session,
-
           new: false,
         }
       );
@@ -206,28 +188,39 @@ export async function restoreOrderInventory({
       );
     }
 
-    await createStockMovement({
-      productId: item.productId,
+    const newStock =
+      previousProduct.stock + item.quantity;
 
-      type: "order-restoration",
+    const movement =
+      await createStockMovement({
+        productId: item.productId,
+        type: "order-restoration",
+        quantity: item.quantity,
+        previousStock: previousProduct.stock,
+        newStock,
+        order,
+        actorId,
+        session,
+      });
 
-      quantity: item.quantity,
-
+    await queueStockChanged({
+      product: {
+        _id: previousProduct._id,
+        name: previousProduct.name,
+        sku: previousProduct.sku,
+        stock: newStock,
+        lowStockThreshold:
+          previousProduct.lowStockThreshold,
+      },
       previousStock: previousProduct.stock,
-
-      newStock:
-        previousProduct.stock + item.quantity,
-
-      order,
-
-      actorId,
-
+      previousThreshold:
+        previousProduct.lowStockThreshold,
+      movementId: movement._id,
       session,
     });
   }
 
   order.inventory.restored = true;
-
   order.inventory.restoredAt = new Date();
 
   return true;

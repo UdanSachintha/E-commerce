@@ -10,6 +10,10 @@ import Product from "../models/Product.js";
 import StockMovement from "../models/StockMovement.js";
 
 import {
+  queuePaymentReceived,
+} from "../services/notificationEventService.js";
+
+import {
   httpError,
   validateId,
   getPagination,
@@ -351,34 +355,55 @@ export async function recordCashPayment(
 ) {
   allowFields(req.body, []);
 
-  const order = await Order.findById(
-    validateId(req.params.id)
-  );
+  const session =
+    await mongoose.startSession();
 
-  if (!order) {
-    throw httpError(404, "Order not found.");
+  let order;
+
+  try {
+    await session.withTransaction(async () => {
+      order = await Order.findById(
+        validateId(req.params.id)
+      ).session(session);
+
+      if (!order) {
+        throw httpError(404, "Order not found.");
+      }
+
+      const previousPaymentStatus =
+        order.payment.status;
+
+      if (
+        order.payment.method !== "cash-on-delivery" ||
+        order.orderStatus !== "delivered" ||
+        previousPaymentStatus !== "pending"
+      ) {
+        throw httpError(
+          409,
+          "This order is not eligible for cash payment confirmation."
+        );
+      }
+
+      order.payment.status = "paid";
+      order.payment.amountPaid =
+        order.totals.grandTotal;
+
+      order.statusHistory.push({
+        status: order.orderStatus,
+        note: "Administrator confirmed cash collection.",
+        changedBy: req.user._id,
+      });
+
+      await order.save({ session });
+
+      await queuePaymentReceived(
+        order,
+        session
+      );
+    });
+  } finally {
+    await session.endSession();
   }
-
-  if (
-    order.paymentMethod !== "cash-on-delivery" ||
-    order.status !== "delivered" ||
-    order.paymentStatus !== "pending"
-  ) {
-    throw httpError(
-      409,
-      "This order is not eligible for cash payment confirmation."
-    );
-  }
-
-  order.paymentStatus = "paid";
-
-  order.statusHistory.push({
-    status: order.status,
-    note: "Administrator confirmed cash collection.",
-    changedBy: req.user._id,
-  });
-
-  await order.save();
 
   res.json({
     success: true,

@@ -29,6 +29,10 @@ import {
   deductOrderInventory,
 } from "../utils/inventoryTransaction.js";
 
+import {
+  queueOrderPlaced,
+} from "../services/notificationEventService.js";
+
 // TRANSACTION CONFIGURATION
 
 const TRANSACTION_OPTIONS = {
@@ -364,6 +368,8 @@ export async function executeOrderPlacement({
         await order.save({
           session,
         });
+
+        await queueOrderPlaced(order, session);
 
         // CLEAR PURCHASED CART
 
