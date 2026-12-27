@@ -9,6 +9,11 @@ import Order from "../models/Order.js";
 import Product from "../models/Product.js";
 import User from "../models/user.js";
 
+import {
+  queueReviewSubmitted,
+  queueReviewModerated,
+} from "./notificationEventService.js";
+
 // --------------------------------------------------
 // ERROR HELPER
 // --------------------------------------------------
@@ -375,20 +380,44 @@ export async function createCustomerReview({
     );
   }
 
+  const session =
+    await mongoose.startSession();
+
   try {
-    const review = await Review.create({
-      customer: customerId,
+    let review;
 
-      product: productId,
+    await session.withTransaction(async () => {
+      const reviews = await Review.create(
+        [
+          {
+            customer: customerId,
 
-      order:
-        eligibility.verifiedPurchase.orderId,
+            product: productId,
 
-      ...validatedInput,
+            order:
+              eligibility.verifiedPurchase.orderId,
 
-      isVerifiedPurchase: true,
+            ...validatedInput,
 
-      status: "pending",
+            isVerifiedPurchase: true,
+
+            status: "pending",
+          },
+        ],
+        { session }
+      );
+
+      review = reviews[0];
+
+      const product =
+        await Product.findById(productId)
+          .session(session);
+
+      await queueReviewSubmitted(
+        review,
+        product,
+        session
+      );
     });
 
     return review;
@@ -402,8 +431,9 @@ export async function createCustomerReview({
         "You have already reviewed this product."
       );
     }
-
     throw error;
+  } finally {
+    await session.endSession();
   }
 }
 
@@ -479,8 +509,23 @@ export async function updateCustomerReview({
 
   review.resetModeration();
 
+  const session =
+    await mongoose.startSession();
+
   try {
-    await review.save();
+    await session.withTransaction(async () => {
+      await review.save({ session });
+
+      const product =
+        await Product.findById(review.product)
+          .session(session);
+
+      await queueReviewSubmitted(
+        review,
+        product,
+        session
+      );
+    });
 
     return review;
   } catch (error) {
@@ -491,8 +536,9 @@ export async function updateCustomerReview({
         "The review has changed. Refresh and try again."
       );
     }
-
     throw error;
+  } finally {
+    await session.endSession();
   }
 }
 
@@ -594,26 +640,65 @@ export async function moderateReview({
     );
   }
 
-  const review = await Review.findById(id);
-
-  if (!review) {
-    throw reviewError(
-      404,
-      "REVIEW_NOT_FOUND",
-      "Review not found."
-    );
-  }
-
-  if (status === "approved") {
-    review.approve(admin._id);
-  } else if (status === "rejected") {
-    review.reject(admin._id, reason.trim());
-  } else {
-    review.resetModeration();
-  }
+  const session =
+    await mongoose.startSession();
 
   try {
-    await review.save();
+    let review;
+
+    await session.withTransaction(async () => {
+      review = await Review.findById(id)
+        .session(session);
+
+      if (!review) {
+        throw reviewError(
+          404,
+          "REVIEW_NOT_FOUND",
+          "Review not found."
+        );
+      }
+
+      const previousStatus =
+        review.status;
+
+      if (status === "approved") {
+        review.approve(admin._id);
+      } else if (status === "rejected") {
+        review.reject(admin._id, reason.trim());
+      } else {
+        review.resetModeration();
+      }
+
+      await review.save({ session });
+
+      await lockProductRating(
+        review.product,
+        session
+      );
+
+      await recalculateProductRating(
+        review.product,
+        session
+      );
+
+      const product =
+        await Product.findById(review.product)
+          .session(session);
+
+      if (
+        previousStatus !== review.status &&
+        ["approved", "rejected"].includes(
+          review.status
+        )
+      ) {
+        await queueReviewModerated(
+          review,
+          product,
+          previousStatus,
+          session
+        );
+      }
+    });
 
     return review;
   } catch (error) {
@@ -624,8 +709,9 @@ export async function moderateReview({
         "The review has changed. Refresh and try again."
       );
     }
-
     throw error;
+  } finally {
+    await session.endSession();
   }
 }
 
@@ -1617,6 +1703,17 @@ export async function moderateReviews({
           });
 
           await review.save({ session });
+
+          const product =
+            await Product.findById(review.product)
+              .session(session);
+
+          await queueReviewModerated(
+            review,
+            product,
+            previousStatus,
+            session
+          );
         }
 
         const productRatings = [];
