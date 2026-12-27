@@ -113,7 +113,7 @@ const EVENT_CONFIG = Object.freeze({
 
   [TYPES.NEW_CUSTOMER]: {
     category: "customer",
-    roles: ["admin"],
+    roles: ["customer", "admin"],
     preference: "customerRegistration",
   },
 
@@ -213,6 +213,47 @@ function validateEventId(eventId) {
   return eventId.trim();
 }
 
+export async function isNotificationEnabled({
+  recipientId,
+  recipientRole,
+  type,
+  session = null,
+}) {
+  if (recipientRole !== "admin") {
+    return true;
+  }
+
+  const config = getEventConfig(type, recipientRole);
+
+  if (!config.preference) {
+    return true;
+  }
+
+  const preferences = await applySession(
+    NotificationPreferences.findOne({
+      userId: recipientId,
+    }).lean(),
+    session
+  );
+
+  if (!preferences) {
+    return true;
+  }
+
+  if (!preferences.inAppNotifications) {
+    return false;
+  }
+
+  const eventPreferences =
+    preferences.events ??
+    preferences.notificationPreferences;
+
+  const eventPreference =
+    eventPreferences?.[config.preference];
+
+  return eventPreference?.inApp !== false;
+}
+
 function activeNotificationFilter() {
   return {
     expiresAt: {
@@ -233,6 +274,7 @@ export async function createNotification({
   actionUrl = "",
   priority,
   eventKey,
+  eventId,
   session = null,
 }) {
   validateObjectId(
@@ -295,82 +337,68 @@ export async function createNotification({
       priority ??
       config.priority ??
       "normal",
-    eventKey,
+    eventKey: eventId || eventKey,
   });
 
   await document.validate();
 
-  const filter = {
-    recipient: recipientId,
-    eventKey: document.eventKey,
-  };
+  const stableEventKey =
+    eventId || eventKey;
 
-  const insertData = document.toObject();
-
-  delete insertData.__v;
-
-  insertData.createdAt = new Date();
-  insertData.updatedAt = new Date();
-
-  try {
-    const result =
-      await Notification.updateOne(
-        filter,
-        {
-          $setOnInsert: insertData,
-        },
-        {
-          upsert: true,
-          runValidators: true,
-          setDefaultsOnInsert: false,
-          timestamps: false,
-
-          ...(session
-            ? { session }
-            : {}),
-        }
-      );
-
-    const notification =
-      await applySession(
-        Notification.findOne(filter),
-        session
-      );
-
-    return {
-      created:
-        result.upsertedCount === 1,
-
-      skipped: false,
-
-      duplicate:
-        result.upsertedCount === 0,
-
-      notification,
-    };
-  } catch (error) {
-    // Duplicate-key errors can abort a
-    // MongoDB transaction. Let the owning
-    // transaction handler handle the failure.
-
-    if (error.code !== 11000 || session) {
-      throw error;
-    }
-
-    const existing =
-      await Notification.findOne(filter);
-
-    if (!existing) {
-      throw error;
-    }
-
-    return {
-      created: false,
-      skipped: false,
-      duplicate: true,
-      notification: existing,
-    };
+  if (!stableEventKey) {
+    throw serviceError(
+      400,
+      "A stable notification event key is required.",
+      "INVALID_EVENT_KEY"
+    );
   }
+
+  const notificationData =
+    document.toObject();
+
+  delete notificationData.__v;
+
+  const result =
+    await Notification.updateOne(
+      {
+        recipient: recipientId,
+        eventKey: stableEventKey,
+      },
+
+      {
+        $setOnInsert: {
+          ...notificationData,
+
+          recipient: recipientId,
+          recipientRole,
+
+          eventKey: stableEventKey,
+        },
+      },
+
+      {
+        upsert: true,
+        session,
+        runValidators: true,
+        setDefaultsOnInsert: true,
+      }
+    );
+
+  const notification =
+    await applySession(
+      Notification.findOne({
+        recipient: recipientId,
+        eventKey: stableEventKey,
+      }),
+      session
+    );
+
+  return {
+    created: result.upsertedCount === 1,
+    skipped: false,
+    duplicate: result.upsertedCount === 0,
+    notification: serializeNotification(notification),
+  };
 }
 
 export async function notifyCustomer({
@@ -456,15 +484,24 @@ export async function notifyAdmins({
 
 export async function notifyOrderPlaced(
   order,
-  { session = null } = {}
+  options = {}
 ) {
-  const orderId = getEntityId(order);
+  const normalized =
+    order?.orderId
+      ? order
+      : {
+          orderId: getEntityId(order),
+          orderNumber: order.orderNumber,
+          customerId: getEntityId(order.customer),
+          ...options,
+        };
 
-  const customerId = getEntityId(
-    order.customer
-  );
-
-  const orderNumber = order.orderNumber;
+  const orderId = getEntityId(normalized.orderId);
+  const customerId = getEntityId(normalized.customerId);
+  const orderNumber = normalized.orderNumber;
+  const session = normalized.session ?? options.session ?? null;
+  const eventId = normalized.eventId ?? options.eventId;
+  const baseEventKey = eventId || normalized.eventKey || `order:${orderId}:placed`;
 
   const customerResult =
     await notifyCustomer({
@@ -475,7 +512,7 @@ export async function notifyOrderPlaced(
       title: "Order placed successfully",
 
       message:
-        `Your order ${orderNumber} has been placed successfully.`,
+        `Thank you for shopping with VELORA. Your order ${orderNumber} has been received.`,
 
       reference: {
         model: "Order",
@@ -484,8 +521,8 @@ export async function notifyOrderPlaced(
 
       actionUrl: `/orders/${orderId}`,
 
-      eventKey:
-        `order:${orderId}:placed`,
+      eventId: `${baseEventKey}:customer`,
+      eventKey: `${baseEventKey}:customer`,
 
       session,
     });
@@ -497,7 +534,7 @@ export async function notifyOrderPlaced(
       title: "New customer order",
 
       message:
-        `A new order ${orderNumber} has been placed.`,
+        `A new customer order ${orderNumber} is awaiting processing.`,
 
       reference: {
         model: "Order",
@@ -507,8 +544,8 @@ export async function notifyOrderPlaced(
       actionUrl:
         `/admin/orders?search=${encodeURIComponent(orderNumber)}`,
 
-      eventKey:
-        `order:${orderId}:new-order`,
+      eventId: `${baseEventKey}:admin`,
+      eventKey: `${baseEventKey}:admin`,
 
       session,
     });
@@ -571,14 +608,31 @@ const ORDER_STATUS_NOTIFICATIONS = {
 
 export async function notifyOrderStatusChanged(
   order,
-  {
-    previousStatus,
-    session = null,
-  } = {}
+  options = {}
 ) {
-  const orderId = getEntityId(order);
+  const normalized =
+    order?.orderId
+      ? order
+      : {
+          orderId: getEntityId(order),
+          orderNumber: order.orderNumber,
+          customerId: getEntityId(order.customer),
+          status: order.orderStatus,
+          previousStatus: options.previousStatus,
+          actor: options.actor,
+          ...options,
+        };
 
-  const status = order.orderStatus;
+  const orderId = getEntityId(normalized.orderId);
+  const status = normalized.status;
+  const previousStatus =
+    normalized.previousStatus ?? options.previousStatus;
+  const session = normalized.session ?? options.session ?? null;
+  const eventId = normalized.eventId ?? options.eventId;
+  const baseEventKey =
+    eventId || normalized.eventKey ||
+    `order:${orderId}:${status}`;
+  const orderNumber = normalized.orderNumber;
 
   if (previousStatus === status) {
     return {
@@ -599,16 +653,14 @@ export async function notifyOrderStatusChanged(
 
   const customerResult =
     await notifyCustomer({
-      customerId: getEntityId(
-        order.customer
-      ),
+      customerId: getEntityId(normalized.customerId),
 
       type: config.type,
 
       title: config.title,
 
       message: config.message(
-        order.orderNumber
+        orderNumber
       ),
 
       reference: {
@@ -618,15 +670,18 @@ export async function notifyOrderStatusChanged(
 
       actionUrl: `/orders/${orderId}`,
 
-      eventKey:
-        `order:${orderId}:${status}`,
+      eventId: `${baseEventKey}:customer`,
+      eventKey: `${baseEventKey}:customer`,
 
       session,
     });
 
   let adminResult = null;
 
-  if (status === "cancelled") {
+  if (
+    status === "cancelled" &&
+    normalized.actor === "customer"
+  ) {
     adminResult =
       await notifyAdmins({
         type: TYPES.ORDER_CANCELLATION,
@@ -634,7 +689,7 @@ export async function notifyOrderStatusChanged(
         title: "Order cancelled",
 
         message:
-          `Order ${order.orderNumber} has been cancelled.`,
+          `Order ${orderNumber} has been cancelled.`,
 
         reference: {
           model: "Order",
@@ -642,10 +697,10 @@ export async function notifyOrderStatusChanged(
         },
 
         actionUrl:
-          `/admin/orders?search=${encodeURIComponent(order.orderNumber)}`,
+          `/admin/orders?search=${encodeURIComponent(orderNumber)}`,
 
-        eventKey:
-          `order:${orderId}:admin-cancellation`,
+        eventId: `${baseEventKey}:admin`,
+        eventKey: `${baseEventKey}:admin`,
 
         session,
       });
@@ -658,13 +713,36 @@ export async function notifyOrderStatusChanged(
 }
 export async function notifyPaymentReceived(
   order,
-  { session = null } = {}
+  options = {}
 ) {
-  const orderId = getEntityId(order);
+  const normalized =
+    order?.orderId
+      ? {
+          ...order,
+          status: "paid",
+          amount: order.amount,
+        }
+      : {
+          orderId: getEntityId(order),
+          orderNumber: order.orderNumber,
+          customerId: getEntityId(order.customer),
+          amount: order.payment?.amountPaid,
+          paymentMethod: order.payment?.method,
+          status: order.payment?.status,
+          ...options,
+        };
+
+  const orderId = getEntityId(normalized.orderId);
+  const session = normalized.session ?? options.session ?? null;
+  const eventId = normalized.eventId ?? options.eventId;
+  const baseEventKey =
+    eventId || normalized.eventKey ||
+    `order:${orderId}:payment-received`;
+  const orderNumber = normalized.orderNumber;
 
   if (
-    order.payment?.status !== "paid" ||
-    !(order.payment.amountPaid > 0)
+    normalized.status !== "paid" ||
+    !(normalized.amount > 0)
   ) {
     return {
       skipped: true,
@@ -674,16 +752,14 @@ export async function notifyPaymentReceived(
 
   const customerResult =
     await notifyCustomer({
-      customerId: getEntityId(
-        order.customer
-      ),
+      customerId: getEntityId(normalized.customerId),
 
       type: TYPES.PAYMENT_RECEIVED,
 
       title: "Payment received",
 
       message:
-        `Payment for order ${order.orderNumber} has been recorded successfully.`,
+        `Payment for order ${orderNumber} has been recorded successfully.`,
 
       reference: {
         model: "Order",
@@ -692,8 +768,8 @@ export async function notifyPaymentReceived(
 
       actionUrl: `/orders/${orderId}`,
 
-      eventKey:
-        `order:${orderId}:payment-received`,
+      eventId: `${baseEventKey}:customer`,
+      eventKey: `${baseEventKey}:customer`,
 
       session,
     });
@@ -705,7 +781,7 @@ export async function notifyPaymentReceived(
       title: "Customer payment received",
 
       message:
-        `Payment has been recorded for order ${order.orderNumber}.`,
+        `Payment has been recorded for order ${orderNumber}.`,
 
       reference: {
         model: "Order",
@@ -713,10 +789,10 @@ export async function notifyPaymentReceived(
       },
 
       actionUrl:
-        `/admin/orders?search=${encodeURIComponent(order.orderNumber)}`,
+        `/admin/orders?search=${encodeURIComponent(orderNumber)}`,
 
-      eventKey:
-        `order:${orderId}:admin-payment-received`,
+      eventId: `${baseEventKey}:admin`,
+      eventKey: `${baseEventKey}:admin`,
 
       session,
     });
@@ -729,18 +805,35 @@ export async function notifyPaymentReceived(
 
 export async function notifyReviewSubmitted(
   review,
-  {
-    productName = "your purchased product",
-    eventId,
-    session = null,
-  } = {}
+  options = {}
 ) {
-  const reviewId = getEntityId(review);
+  const normalized =
+    review?.reviewId
+      ? review
+      : {
+          reviewId: getEntityId(review),
+          productId: options.productId,
+          productName: options.productName,
+          customerId: getEntityId(review.customer),
+          rating: review.rating,
+          status: review.status,
+          ...options,
+        };
 
+  const reviewId = getEntityId(normalized.reviewId);
+  const session = normalized.session ?? options.session ?? null;
+  const eventId = normalized.eventId ?? options.eventId;
+  const baseEventKey =
+    eventId || normalized.eventKey ||
+    `review:${reviewId}:submitted`;
   const stableEventId =
-    validateEventId(eventId);
+    validateEventId(eventId || baseEventKey);
+  const productName =
+    normalized.productName || "your purchased product";
+  const normalizedStatus =
+    normalized.status || "pending";
 
-  if (review.status !== "pending") {
+  if (normalizedStatus !== "pending") {
     return {
       skipped: true,
       reason: "REVIEW_NOT_PENDING",
@@ -749,9 +842,7 @@ export async function notifyReviewSubmitted(
 
   const customerResult =
     await notifyCustomer({
-      customerId: getEntityId(
-        review.customer
-      ),
+      customerId: getEntityId(normalized.customerId),
 
       type: TYPES.REVIEW_SUBMITTED,
 
@@ -767,8 +858,8 @@ export async function notifyReviewSubmitted(
 
       actionUrl: "/account",
 
-      eventKey:
-        `review:${reviewId}:submitted:${stableEventId}`,
+      eventId: `${stableEventId}:customer`,
+      eventKey: `${stableEventId}:customer`,
 
       session,
     });
@@ -790,8 +881,8 @@ export async function notifyReviewSubmitted(
       actionUrl:
         "/admin/reviews?status=pending",
 
-      eventKey:
-        `review:${reviewId}:admin-submitted:${stableEventId}`,
+      eventId: `${stableEventId}:admin`,
+      eventKey: `${stableEventId}:admin`,
 
       session,
     });
@@ -804,20 +895,37 @@ export async function notifyReviewSubmitted(
 
 export async function notifyReviewModerated(
   review,
-  {
-    productName = "your purchased product",
-    previousStatus,
-    eventId,
-    session = null,
-  } = {}
+  options = {}
 ) {
-  const reviewId = getEntityId(review);
+  const normalized =
+    review?.reviewId
+      ? review
+      : {
+          reviewId: getEntityId(review),
+          productId: options.productId,
+          productName: options.productName,
+          customerId: getEntityId(review.customer),
+          status: review.status,
+          previousStatus: options.previousStatus,
+          rejectionReason: options.rejectionReason,
+          ...options,
+        };
 
+  const reviewId = getEntityId(normalized.reviewId);
+  const session = normalized.session ?? options.session ?? null;
+  const eventId = normalized.eventId ?? options.eventId;
+  const baseEventKey =
+    eventId || normalized.eventKey ||
+    `review:${reviewId}:${normalized.status}`;
   const stableEventId =
-    validateEventId(eventId);
+    validateEventId(eventId || baseEventKey);
+  const productName =
+    normalized.productName || "your purchased product";
+  const previousStatus =
+    normalized.previousStatus ?? options.previousStatus;
 
   if (
-    previousStatus === review.status
+    previousStatus === normalized.status
   ) {
     return {
       skipped: true,
@@ -827,7 +935,7 @@ export async function notifyReviewModerated(
 
   if (
     !["approved", "rejected"].includes(
-      review.status
+      normalized.status
     )
   ) {
     return {
@@ -837,11 +945,11 @@ export async function notifyReviewModerated(
   }
 
   const approved =
-    review.status === "approved";
+    normalized.status === "approved";
 
   return notifyCustomer({
     customerId: getEntityId(
-      review.customer
+      normalized.customerId
     ),
 
     type: approved
@@ -863,8 +971,8 @@ export async function notifyReviewModerated(
 
     actionUrl: "/account",
 
-    eventKey:
-      `review:${reviewId}:${review.status}:${stableEventId}`,
+    eventId: `${stableEventId}:customer`,
+    eventKey: `${stableEventId}:customer`,
 
     session,
   });
@@ -872,21 +980,34 @@ export async function notifyReviewModerated(
 
 export async function notifyStockChanged(
   product,
-  {
-    previousStock,
-    eventId,
-    session = null,
-  } = {}
+  options = {}
 ) {
-  const productId = getEntityId(product);
+  const normalized =
+    product?.productId
+      ? product
+      : {
+          productId: getEntityId(product),
+          productName: product.name,
+          previousStock: options.previousStock,
+          stock: product.stock,
+          lowStockThreshold: product.lowStockThreshold,
+          currentLevel: options.currentLevel,
+          ...options,
+        };
 
+  const productId = getEntityId(normalized.productId);
+  const session = normalized.session ?? options.session ?? null;
+  const eventId = normalized.eventId ?? options.eventId;
+  const baseEventKey =
+    eventId || normalized.eventKey ||
+    `product:${productId}:stock`;
   const stableEventId =
-    validateEventId(eventId);
-
-  const stock = product.stock;
-
-  const threshold =
-    product.lowStockThreshold;
+    validateEventId(eventId || baseEventKey);
+  const previousStock = normalized.previousStock;
+  const stock = normalized.stock;
+  const threshold = normalized.lowStockThreshold;
+  const productName =
+    normalized.productName || "Product";
 
   if (
     !Number.isInteger(previousStock) ||
@@ -916,7 +1037,7 @@ export async function notifyStockChanged(
     title = "Product out of stock";
 
     message =
-      `${product.name} is currently out of stock.`;
+      `${productName} is currently out of stock.`;
   } else if (
     stock > 0 &&
     stock <= threshold &&
@@ -927,7 +1048,7 @@ export async function notifyStockChanged(
     title = "Low stock alert";
 
     message =
-      `${product.name} has only ${stock} units remaining.`;
+      `${productName} has only ${stock} units remaining.`;
   } else {
     return {
       skipped: true,
@@ -948,8 +1069,8 @@ export async function notifyStockChanged(
     actionUrl:
       `/admin/products/${productId}/edit`,
 
-    eventKey:
-      `product:${productId}:${type}:${stableEventId}`,
+    eventId: `${stableEventId}:admin`,
+    eventKey: `${stableEventId}:admin`,
 
     session,
   });
@@ -957,37 +1078,85 @@ export async function notifyStockChanged(
 
 export async function notifyCustomerRegistered(
   customer,
-  { session = null } = {}
+  options = {}
 ) {
-  const customerId = getEntityId(customer);
+  const normalized =
+    customer?.customerId
+      ? customer
+      : {
+          customerId: getEntityId(customer),
+          fullName: customer.fullName,
+          role: customer.role,
+          ...options,
+        };
 
-  if (customer.role !== "customer") {
+  const customerId = getEntityId(normalized.customerId);
+  const session = normalized.session ?? options.session ?? null;
+  const eventId = normalized.eventId ?? options.eventId;
+  const baseEventKey =
+    eventId || normalized.eventKey ||
+    `customer:${customerId}:registered`;
+
+  if (
+    normalized.role &&
+    normalized.role !== "customer"
+  ) {
     return {
       skipped: true,
       reason: "NOT_A_CUSTOMER",
     };
   }
 
-  return notifyAdmins({
-    type: TYPES.NEW_CUSTOMER,
+  const customerResult =
+    await notifyCustomer({
+      customerId,
 
-    title: "New customer registered",
+      type: TYPES.NEW_CUSTOMER,
 
-    message:
-      `${customer.fullName} has registered with VELORA.`,
+      title: "Welcome to VELORA",
 
-    reference: {
-      model: "User",
-      id: customerId,
-    },
+      message:
+        `Welcome to VELORA, ${normalized.fullName}.`,
 
-    actionUrl: "/admin/customers",
+      reference: {
+        model: "User",
+        id: customerId,
+      },
 
-    eventKey:
-      `customer:${customerId}:registered`,
+      actionUrl: "/account",
 
-    session,
-  });
+      eventId: `${baseEventKey}:customer`,
+      eventKey: `${baseEventKey}:customer`,
+
+      session,
+    });
+
+  const adminResult =
+    await notifyAdmins({
+      type: TYPES.NEW_CUSTOMER,
+
+      title: "New customer registered",
+
+      message:
+        `${normalized.fullName} has registered with VELORA.`,
+
+      reference: {
+        model: "User",
+        id: customerId,
+      },
+
+      actionUrl: "/admin/customers",
+
+      eventId: `${baseEventKey}:admin`,
+      eventKey: `${baseEventKey}:admin`,
+
+      session,
+    });
+
+  return {
+    customer: customerResult,
+    admins: adminResult,
+  };
 }
 
 export async function notifySalesReport({
