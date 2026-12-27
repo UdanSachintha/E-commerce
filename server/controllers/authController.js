@@ -1,5 +1,10 @@
 
 import User from "../models/user.js";
+import mongoose from "mongoose";
+
+import {
+  queueCustomerRegistered,
+} from "../services/notificationEventService.js";
 import {
   generateToken,
   getCookieOptions,
@@ -23,12 +28,36 @@ export const registerUser = async (req, res) => {
       });
     }
 
-    const user = await User.create({
-      fullName,
-      email,
-      password,
-      role: "customer",
-    });
+    const session =
+      await mongoose.startSession();
+
+    let user;
+
+    try {
+      await session.withTransaction(async () => {
+        const createdUsers =
+          await User.create(
+            [
+              {
+                fullName,
+                email,
+                password,
+                role: "customer",
+              },
+            ],
+            { session }
+          );
+
+        user = createdUsers[0];
+
+        await queueCustomerRegistered(
+          user,
+          session
+        );
+      });
+    } finally {
+      await session.endSession();
+    }
 
     return res.status(201).json({
       success: true,
