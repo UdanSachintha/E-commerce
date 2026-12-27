@@ -5,6 +5,10 @@ import Product from "../models/Product.js";
 import StockMovement from "../models/StockMovement.js";
 
 import {
+  queueStockChanged,
+} from "../services/notificationEventService.js";
+
+import {
   httpError,
   validateId,
   getPagination,
@@ -230,7 +234,8 @@ export async function adjustStock(req, res) {
 
       await product.save({ session });
 
-      await StockMovement.create(
+      const movements =
+        await StockMovement.create(
         [
           {
             product: product._id,
@@ -244,6 +249,15 @@ export async function adjustStock(req, res) {
         ],
         { session }
       );
+
+      await queueStockChanged({
+        product,
+        previousStock,
+        previousThreshold:
+          product.lowStockThreshold,
+        movementId: movements[0]._id,
+        session,
+      });
 
       updatedProduct = product.toJSON();
     });
