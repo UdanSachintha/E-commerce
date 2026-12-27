@@ -15,6 +15,11 @@ import {
   restoreOrderInventory,
 } from "../utils/inventoryTransaction.js";
 
+import {
+  queueOrderStatusChanged,
+  queueOrderCancelled,
+} from "../services/notificationEventService.js";
+
 const VALID_STATUSES = [
   "pending",
   "confirmed",
@@ -211,6 +216,9 @@ export async function executeOrderStatusUpdate({
           };
         }
 
+        const previousStatus =
+          order.orderStatus;
+
         let stockRestored = false;
 
         // CANCELLATION
@@ -280,6 +288,27 @@ export async function executeOrderStatusUpdate({
         await order.save({
           session,
         });
+
+        if (
+          previousStatus !==
+          order.orderStatus
+        ) {
+          if (
+            order.orderStatus === "cancelled"
+          ) {
+            await queueOrderCancelled(
+              order,
+              "admin",
+              session
+            );
+          } else {
+            await queueOrderStatusChanged(
+              order,
+              previousStatus,
+              session
+            );
+          }
+        }
 
         return {
           order,
