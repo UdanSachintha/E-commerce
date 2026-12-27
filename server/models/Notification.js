@@ -173,6 +173,11 @@ const notificationSchema = new mongoose.Schema(
               1000
         ),
     },
+
+    deletedAt: {
+      type: Date,
+      default: null,
+    },
   },
 
   {
@@ -182,6 +187,7 @@ const notificationSchema = new mongoose.Schema(
       transform(_document, result) {
         delete result.__v;
         delete result.eventKey;
+        delete result.deletedAt;
 
         return result;
       },
@@ -208,6 +214,8 @@ notificationSchema.index(
 notificationSchema.index({
   recipient: 1,
   recipientRole: 1,
+   deletedAt: 1,
+    isRead: 1,
   createdAt: -1,
   _id: -1,
 });

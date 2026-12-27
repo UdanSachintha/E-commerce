@@ -2,12 +2,37 @@ import mongoose from "mongoose";
 
 import Notification, {
   NOTIFICATION_TYPES as TYPES,
+  NOTIFICATION_CATEGORIES,
 } from "../models/Notification.js";
 
 import User from "../models/user.js";
 
 import NotificationPreferences from
   "../models/NotificationPreferences.js";
+
+export const NOTIFICATION_SORT_OPTIONS = [
+  "newest",
+  "oldest",
+  "unread-first",
+];
+
+const NOTIFICATION_SORTS = {
+  newest: {
+    createdAt: -1,
+    _id: -1,
+  },
+
+  oldest: {
+    createdAt: 1,
+    _id: 1,
+  },
+
+  "unread-first": {
+    isRead: 1,
+    createdAt: -1,
+    _id: -1,
+  },
+};
 
 const EVENT_CONFIG = Object.freeze({
   [TYPES.ORDER_PLACED]: {
@@ -193,6 +218,8 @@ function activeNotificationFilter() {
     expiresAt: {
       $gt: new Date(),
     },
+
+    deletedAt: null,
   };
 }
 
@@ -1066,6 +1093,7 @@ export async function getNotifications({
   limit = 20,
   readStatus = "all",
   category = "all",
+  sort = "newest",
 }) {
   if (
     !Number.isInteger(page) ||
@@ -1089,22 +1117,16 @@ export async function getNotifications({
   ) {
     throw serviceError(
       400,
-      "Invalid read status.",
+      "Invalid notification read status.",
       "INVALID_READ_STATUS"
     );
   }
 
-  const categories = [
-    "all",
-    "order",
-    "payment",
-    "review",
-    "inventory",
-    "customer",
-    "report",
-  ];
-
-  if (!categories.includes(category)) {
+  if (
+    !["all", ...NOTIFICATION_CATEGORIES].includes(
+      category
+    )
+  ) {
     throw serviceError(
       400,
       "Invalid notification category.",
@@ -1112,10 +1134,24 @@ export async function getNotifications({
     );
   }
 
-  const filter = getOwnerFilter({
+  if (
+    !NOTIFICATION_SORT_OPTIONS.includes(sort)
+  ) {
+    throw serviceError(
+      400,
+      "Invalid notification sorting option.",
+      "INVALID_SORT"
+    );
+  }
+
+  const ownerFilter = getOwnerFilter({
     recipientId,
     recipientRole,
   });
+
+  const filter = {
+    ...ownerFilter,
+  };
 
   if (readStatus !== "all") {
     filter.isRead =
@@ -1126,30 +1162,35 @@ export async function getNotifications({
     filter.category = category;
   }
 
-  const [notifications, total] =
-    await Promise.all([
+  const [
+    notifications,
+    total,
+    unreadCount,
+  ] = await Promise.all([
       Notification.find(filter)
-        .sort({
-          createdAt: -1,
-          _id: -1,
-        })
+        .sort(NOTIFICATION_SORTS[sort])
         .skip((page - 1) * limit)
         .limit(limit)
         .lean(),
 
-      Notification.countDocuments(
-        filter
-      ),
-    ]);
+      Notification.countDocuments(filter),
 
-  const totalPages =
-    Math.ceil(total / limit);
+      Notification.countDocuments({
+        ...ownerFilter,
+        isRead: false,
+      }),
+  ]);
+
+  const totalPages = Math.ceil(
+    total / limit
+  );
 
   return {
-    notifications:
-      notifications.map(
-        serializeNotification
-      ),
+    notifications: notifications.map(
+      serializeNotification
+    ),
+
+    unreadCount,
 
     pagination: {
       page,
@@ -1162,6 +1203,12 @@ export async function getNotifications({
 
       hasPreviousPage:
         page > 1,
+    },
+
+    filters: {
+      readStatus,
+      category,
+      sort,
     },
   };
 }
@@ -1311,5 +1358,83 @@ export async function markAllNotificationsAsRead({
   return {
     modifiedCount:
       result.modifiedCount,
+  };
+}
+
+export async function getNotificationById({
+  notificationId,
+  recipientId,
+  recipientRole,
+}) {
+  validateObjectId(
+    notificationId,
+    "notification ID"
+  );
+
+  const notification =
+    await Notification.findOne({
+      ...getOwnerFilter({
+        recipientId,
+        recipientRole,
+      }),
+
+      _id: notificationId,
+    }).lean();
+
+  if (!notification) {
+    throw serviceError(
+      404,
+      "Notification not found.",
+      "NOTIFICATION_NOT_FOUND"
+    );
+  }
+
+  return serializeNotification(
+    notification
+  );
+}
+
+export async function deleteNotification({
+  notificationId,
+  recipientId,
+  recipientRole,
+}) {
+  validateObjectId(
+    notificationId,
+    "notification ID"
+  );
+
+  const result =
+    await Notification.updateOne(
+      {
+        ...getOwnerFilter({
+          recipientId,
+          recipientRole,
+        }),
+
+        _id: notificationId,
+      },
+
+      {
+        $set: {
+          deletedAt: new Date(),
+        },
+      }
+    );
+
+  if (result.matchedCount === 0) {
+    throw serviceError(
+      404,
+      "Notification not found.",
+      "NOTIFICATION_NOT_FOUND"
+    );
+  }
+
+  return {
+    notificationId: String(
+      notificationId
+    ),
+
+    deleted: true,
   };
 }
