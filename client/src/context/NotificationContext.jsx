@@ -235,9 +235,13 @@ function NotificationSession({
     };
 
     if (channelRef.current) {
-      channelRef.current.postMessage(message);
-      return;
-    }
+  try {
+    channelRef.current.postMessage(message);
+    return;
+  } catch {
+    // Fall back to localStorage synchronization.
+  }
+}
 
     try {
       localStorage.setItem(
