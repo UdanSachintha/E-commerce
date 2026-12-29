@@ -7,6 +7,7 @@ import {
   ShoppingBag,
   Users,
   Star,
+  Bell,
   ChartNoAxesCombined,
   Settings,
   UserRound,
@@ -57,6 +58,11 @@ export const adminNavigation = [
         label: "Reviews",
         path: "/admin/reviews",
         icon: Star,
+      },
+      {
+        label: "Notifications",
+        path: "/admin/notifications",
+        icon: Bell,
       },
     ],
   },
@@ -111,6 +117,9 @@ export const adminSearchKeywords = {
 
   "/admin/reviews":
     "ratings feedback comments",
+
+  "/admin/notifications":
+    "alerts updates unread messages",
 
   "/admin/analytics":
     "sales revenue reports charts performance",

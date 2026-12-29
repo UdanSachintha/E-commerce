@@ -3,12 +3,15 @@ import { useState } from "react";
 import { LogOut, LoaderCircle, X, PanelLeftClose, PanelLeftOpen } from "lucide-react";
 import toast from "react-hot-toast";
 import useAuth from "../../hooks/useAuth";
+import useNotifications from "../../hooks/useNotifications";
 import { adminNavigation } from "../../data/adminNavigation";
 
 function AdminSidebarItem({
   item,
   collapsed = false,
   onNavigate,
+  unreadCount = 0,
+  notificationsEnabled = false,
 }) {
   const Icon = item.icon;
 
@@ -55,10 +58,34 @@ function AdminSidebarItem({
           />
 
           {!collapsed && (
-            <span className="truncate">
+            <span className="min-w-0 flex-1 truncate">
               {item.label}
             </span>
           )}
+
+          {item.path === "/admin/notifications" &&
+            notificationsEnabled &&
+            unreadCount > 0 && (
+              <span
+                aria-label={`${unreadCount} unread notifications`}
+                className={`
+                  inline-flex h-5 min-w-5 shrink-0
+                  items-center justify-center
+                  rounded-full bg-red-600
+                  px-1.5 text-[10px]
+                  font-semibold text-white
+                  ${
+                    collapsed
+                      ? "absolute right-1 top-1"
+                      : "ml-auto"
+                  }
+                `}
+              >
+                {unreadCount > 99
+                  ? "99+"
+                  : unreadCount}
+              </span>
+            )}
         </>
       )}
     </NavLink>
@@ -220,6 +247,11 @@ export default function AdminSidebar({
   onToggle,
 }) {
   const isCollapsed = !mobile && collapsed;
+
+  const {
+    unreadCount,
+    enabled: notificationsEnabled,
+  } = useNotifications();
 
   return (
     <aside
@@ -396,6 +428,10 @@ export default function AdminSidebar({
                     item={item}
                     collapsed={isCollapsed}
                     onNavigate={onClose}
+                    unreadCount={unreadCount}
+                    notificationsEnabled={
+                      notificationsEnabled
+                    }
                   />
 
                 ))}

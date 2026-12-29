@@ -27,19 +27,68 @@ import {
   AlertCircle,
   LoaderCircle,
   X,
+  Settings,
 } from "lucide-react";
 
 import useNotifications from "../../hooks/useNotifications";
 
 export const NOTIFICATION_CATEGORIES = [
-  { value: "all", label: "All categories" },
-  { value: "order", label: "Orders" },
-  { value: "payment", label: "Payments" },
-  { value: "review", label: "Reviews" },
-  { value: "inventory", label: "Inventory" },
-  { value: "customer", label: "Account" },
-  { value: "report", label: "Reports" },
+  {
+    value: "all",
+    label: "All categories",
+  },
+  {
+    value: "order",
+    label: "Orders",
+  },
+  {
+    value: "payment",
+    label: "Payments",
+  },
+  {
+    value: "review",
+    label: "Reviews",
+  },
+  {
+    value: "inventory",
+    label: "Inventory",
+  },
+  {
+    value: "customer",
+    label: "Customers",
+  },
+  {
+    value: "report",
+    label: "Reports",
+  },
 ];
+
+export function getNotificationCategories(
+  role = "customer"
+) {
+  if (role === "admin") {
+    return NOTIFICATION_CATEGORIES;
+  }
+
+  return NOTIFICATION_CATEGORIES
+    .filter((category) =>
+      [
+        "all",
+        "order",
+        "payment",
+        "review",
+        "customer",
+      ].includes(category.value)
+    )
+    .map((category) =>
+      category.value === "customer"
+        ? {
+            ...category,
+            label: "Account",
+          }
+        : category
+    );
+}
 
 const CATEGORY_STYLES = {
   order: {
@@ -123,11 +172,27 @@ export function getSafeNotificationPath(
   actionUrl,
   role = "customer"
 ) {
+  if (!["customer", "admin"].includes(role)) {
+    return null;
+  }
+
   if (
     typeof actionUrl !== "string" ||
+    actionUrl.length > 500 ||
     !actionUrl.startsWith("/") ||
     actionUrl.startsWith("//") ||
     /[\\%\u0000-\u0020\u007f]/.test(actionUrl)
+  ) {
+    return null;
+  }
+
+  const rawPath = actionUrl.split(/[?#]/)[0];
+
+  if (
+    rawPath.split("/").some(
+      (segment) =>
+        segment === "." || segment === ".."
+    )
   ) {
     return null;
   }
@@ -143,12 +208,12 @@ export function getSafeNotificationPath(
     }
 
     const customerPaths = [
-      /^\/orders$/,
-      /^\/orders\/[a-fA-F0-9]{24}$/,
+      /^\/shop$/,
       /^\/products$/,
       /^\/products\/[a-zA-Z0-9_-]+$/,
+      /^\/orders$/,
+      /^\/orders\/[a-fA-F0-9]{24}$/,
       /^\/account$/,
-      /^\/shop$/,
       /^\/notifications$/,
     ];
 
@@ -163,6 +228,7 @@ export function getSafeNotificationPath(
       /^\/admin\/reviews$/,
       /^\/admin\/analytics$/,
       /^\/admin\/notifications$/,
+      /^\/admin\/settings$/,
     ];
 
     const allowedPaths =
@@ -178,15 +244,13 @@ export function getSafeNotificationPath(
       return null;
     }
 
-    // Do not forward arbitrary query parameters.
-    // Only explicitly supported anchors are retained.
-
-    const allowedHash = [
-      "#reviews",
-      "#order-reviews",
-    ].includes(url.hash)
-      ? url.hash
-      : "";
+    const allowedHash =
+      role === "customer" &&
+      ["#reviews", "#order-reviews"].includes(
+        url.hash
+      )
+        ? url.hash
+        : "";
 
     return url.pathname + allowedHash;
   } catch {
@@ -216,8 +280,60 @@ export function NotificationIcon({ category }) {
   );
 }
 
+const PRIORITY_STYLES = {
+  low: {
+    label: "Low",
+    className: "bg-gray-100 text-gray-600",
+  },
+
+  normal: {
+    label: "Normal",
+    className: "bg-[#E8EEE5] text-[#1F483A]",
+  },
+
+  high: {
+    label: "High",
+    className: "bg-amber-100 text-amber-800",
+  },
+
+  urgent: {
+    label: "Urgent",
+    className: "bg-red-100 text-red-700",
+  },
+
+  critical: {
+    label: "Critical",
+    className: "bg-red-100 text-red-700",
+  },
+};
+
+export function NotificationPriorityBadge({
+  priority,
+}) {
+  const configuration =
+    PRIORITY_STYLES[priority];
+
+  if (!configuration) {
+    return null;
+  }
+
+  return (
+    <span
+      className={`
+        inline-flex shrink-0 items-center
+        rounded-md px-2 py-1
+        text-[10px] font-semibold
+        ${configuration.className}
+      `}
+    >
+      {configuration.label}
+    </span>
+  );
+}
+
 export function NotificationRow({
   notification,
+   role = "customer",
   compact = false,
   busy = false,
   onOpen,
@@ -227,11 +343,16 @@ export function NotificationRow({
 }) {
   const unread = !notification.isRead;
 
-  const categoryLabel =
-    NOTIFICATION_CATEGORIES.find(
-      (category) =>
-        category.value === notification.category
-    )?.label || "Notification";
+ const categoryLabel =
+  getNotificationCategories(role).find(
+    (category) =>
+      category.value === notification.category
+  )?.label || "Notification";
+
+const safeActionPath = getSafeNotificationPath(
+  notification.actionUrl,
+  role
+);
 
   return (
     <article
@@ -260,30 +381,36 @@ export function NotificationRow({
               disabled:cursor-not-allowed
             "
           >
-            <div className="flex items-start gap-2">
-              <h3
-                className={`
-                  break-words text-sm text-[#1D392F]
-                  ${
-                    unread
-                      ? "font-semibold"
-                      : "font-medium"
-                  }
-                `}
-              >
-                {notification.title}
-              </h3>
+            <div className="flex flex-wrap items-center gap-2">
+  <h3
+    className={`
+      break-words text-sm text-[#1D392F]
+      ${
+        unread
+          ? "font-semibold"
+          : "font-medium"
+      }
+    `}
+  >
+    {notification.title}
+  </h3>
 
-              {unread && (
-                <span
-                  aria-label="Unread"
-                  className="
-                    mt-1.5 h-2 w-2 shrink-0
-                    rounded-full bg-[#1F483A]
-                  "
-                />
-              )}
-            </div>
+  {role === "admin" && (
+    <NotificationPriorityBadge
+      priority={notification.priority}
+    />
+  )}
+
+  {unread && (
+    <span
+      aria-label="Unread"
+      className="
+        h-2 w-2 shrink-0
+        rounded-full bg-[#1F483A]
+      "
+    />
+  )}
+</div>
 
             <p
               className={`
@@ -325,7 +452,7 @@ export function NotificationRow({
                 items-center gap-3
               "
             >
-              {notification.actionUrl && (
+              {safeActionPath && (
                 <button
                   type="button"
                   disabled={busy}
@@ -799,8 +926,9 @@ export default function NotificationBell({
                   <NotificationRow
                     key={notification._id}
                     notification={notification}
+                    role={role}
                     compact
-                    busy={isBusy}
+                    busy={isBusy || !online}
                     onOpen={handleOpenNotification}
                   />
                 )
@@ -829,6 +957,27 @@ export default function NotificationBell({
               View all notifications
               <ArrowRight size={16} />
             </Link>
+
+            {role === "admin" && (
+              <Link
+                to="/admin/settings"
+                onClick={() => setOpen(false)}
+                className="
+                  mt-2 flex items-center
+                  justify-center gap-2
+                  rounded-xl px-4 py-2.5
+                  text-xs font-medium
+                  text-[#737D76]
+                  transition-colors
+                  hover:bg-[#E8EEE5]
+                  hover:text-[#1F483A]
+                "
+              >
+                <Settings size={15} />
+
+                Notification preferences
+              </Link>
+            )}
           </div>
         </section>
       )}
