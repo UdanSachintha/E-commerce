@@ -8,6 +8,8 @@ import { categories } from "../data/categories";
 import useScrollToTop from "../hooks/useScrollToTop";
 import useCart from "../hooks/useCart";
 import useWishlist from "../hooks/useWishlist";
+import NotificationBell from
+  "../components/common/NotificationBell";
 
 function ShopContainer({
   children,
@@ -464,6 +466,8 @@ function ShopNavbar() {
                     </span>
                   )}
               </Link>
+
+              <NotificationBell role="customer" />
 
               <div
                 className="hidden h-8 w-px
