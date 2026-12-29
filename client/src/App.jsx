@@ -42,6 +42,8 @@ import AdminProductForm from "./pages/admin/AdminProductForm";import AdminInvent
 import AdminOrders from "./pages/admin/AdminOrders";
 import AdminCustomers from "./pages/admin/AdminCustomers";
 import AdminReviews from "./pages/admin/AdminReviews";
+import AdminNotifications from
+  "./pages/admin/AdminNotifications";
 
 // Route protection
 import ProtectedRoute from "./routes/ProtectedRoute";
@@ -318,6 +320,11 @@ export default function App() {
     {/* Review Management */}
 
     <Route path="reviews" element={<AdminReviews />} />
+
+    <Route
+      path="notifications"
+      element={<AdminNotifications />}
+    />
 
     {/* Sales Analytics */}
 
