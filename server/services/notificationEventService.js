@@ -503,7 +503,7 @@ async function claimNextEvent() {
     },
 
     {
-      new: true,
+      returnDocument: "after",
       sort: {
         createdAt: 1,
         _id: 1,

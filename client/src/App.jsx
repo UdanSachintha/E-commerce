@@ -24,6 +24,11 @@ import Wishlist from "./pages/customer/Wishlist";
 import OrderConfirmation from
   "./pages/customer/OrderConfirmation";
 import Orders from "./pages/customer/Orders";
+import Notifications from "./pages/customer/Notifications";
+
+import {
+  NotificationProvider,
+} from "./context/NotificationContext";
 
 // Admin pages
 import AdminDashboard from "./pages/admin/AdminDashboard";
@@ -118,6 +123,7 @@ function NotFound() {
 
 export default function App() {
   return (
+    <NotificationProvider>
     <Routes>
 
       {/* =========================
@@ -225,7 +231,12 @@ export default function App() {
             element={<Account />}
           />
 
-        </Route>
+          </Route>
+
+          <Route
+             path="/notifications"
+             element={<Notifications />}
+           />
 
       </Route>
 
@@ -347,5 +358,6 @@ export default function App() {
       />
 
     </Routes>
+    </NotificationProvider>
   );
 }

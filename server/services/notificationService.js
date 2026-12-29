@@ -1437,7 +1437,8 @@ export async function markNotificationAsRead({
       ],
 
       {
-        new: true,
+        updatePipeline: true,
+        returnDocument: "after",
       }
     );
 
@@ -1483,7 +1484,7 @@ export async function markNotificationAsUnread({
       },
 
       {
-        new: true,
+        returnDocument: "after",
         runValidators: true,
       }
     );
