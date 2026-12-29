@@ -2,6 +2,7 @@
 import { useState, useEffect, useRef } from "react";
 import { Link, useNavigate } from "react-router-dom";
 
+
 import {
   UserRound,
   ChevronDown,
@@ -9,6 +10,7 @@ import {
   Heart,
   LogOut,
   LayoutDashboard,
+  Bell,
 } from "lucide-react";
 
 import toast from "react-hot-toast";
@@ -256,6 +258,23 @@ export default function AccountMenu() {
               <Heart size={17} />
               My wishlist
             </Link>
+
+            <Link
+  to="/notifications"
+  onClick={() => setOpen(false)}
+  className="
+    flex items-center gap-3
+    rounded-lg px-3 py-2.5
+    text-sm text-[#52675C]
+    transition-colors
+    hover:bg-[#E8EEE5]
+    hover:text-[#1F483A]
+  "
+>
+  <Bell size={18} />
+
+  Notifications
+</Link>
 
           </div>
 
