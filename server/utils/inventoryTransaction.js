@@ -97,7 +97,7 @@ export async function deductOrderInventory({
         },
         {
           session,
-          new: false,
+          returnDocument: "before",
         }
       );
 
@@ -176,7 +176,7 @@ export async function restoreOrderInventory({
         },
         {
           session,
-          new: false,
+          returnDocument: "before",
         }
       );
 
