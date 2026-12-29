@@ -22,6 +22,7 @@ import {
   LoaderCircle,
   WifiOff,
   X,
+  Settings,
 } from "lucide-react";
 
 import useAuth from "../../hooks/useAuth";
@@ -38,9 +39,38 @@ import {
   NotificationSkeleton,
   NotificationEmpty,
   NotificationError,
-  NOTIFICATION_CATEGORIES,
+  getNotificationCategories,
   getSafeNotificationPath,
 } from "../../components/common/NotificationBell";
+
+const NOTIFICATION_PAGE_CONFIG = {
+  customer: {
+    title: "Notifications",
+    description:
+      "Stay updated with your orders, payments and reviews.",
+    homePath: "/shop",
+    homeLabel: "Home",
+    parentPath: "/account",
+    parentLabel: "My Account",
+    settingsPath: "/account",
+    background: "bg-[#F8F7F4]",
+    headingStyle:
+      "font-serif text-3xl sm:text-4xl",
+  },
+
+  admin: {
+    title: "Notifications",
+    description:
+      "Manage store activity, order updates, inventory alerts and customer notifications.",
+    homePath: "/admin",
+    homeLabel: "Dashboard",
+    parentPath: null,
+    parentLabel: null,
+    settingsPath: "/admin/settings",
+    background: "bg-[#F5F6F4]",
+    headingStyle: "text-2xl sm:text-3xl",
+  },
+};
 
 const PAGE_SIZE = 10;
 
@@ -399,7 +429,19 @@ function DeleteNotificationDialog({
   );
 }
 
-export default function Notifications() {
+export default function Notifications({
+  role = "customer",
+}) {
+  const configuration =
+    NOTIFICATION_PAGE_CONFIG[role] ||
+    NOTIFICATION_PAGE_CONFIG.customer;
+
+  const categories =
+    getNotificationCategories(role);
+
+  const PageContainer =
+    role === "admin" ? "div" : "main";
+
   const navigate = useNavigate();
 
   const { clearSession } = useAuth();
@@ -425,7 +467,7 @@ export default function Notifications() {
 
   const category = getValidOption(
     searchParams.get("category"),
-    NOTIFICATION_CATEGORIES,
+    categories,
     "all"
   );
 
@@ -731,7 +773,7 @@ export default function Notifications() {
 
     const path = getSafeNotificationPath(
       notification.actionUrl,
-      "customer"
+      role
     );
 
     if (path) {
@@ -754,13 +796,23 @@ export default function Notifications() {
   }
 
   return (
-    <main
-      className="
-        min-h-screen bg-[#F8F7F4]
-        px-4 py-8 sm:px-6 lg:px-8
-      "
+    <PageContainer
+      className={`
+        min-h-screen px-4 py-6
+        sm:px-6 lg:px-8
+        ${configuration.background}
+      `}
     >
-      <div className="mx-auto max-w-6xl">
+      <div
+        className={`
+          mx-auto w-full
+          ${
+            role === "admin"
+              ? "max-w-[1440px]"
+              : "max-w-6xl"
+          }
+        `}
+      >
         <nav
           aria-label="Breadcrumb"
           className="
@@ -768,22 +820,32 @@ export default function Notifications() {
             gap-2 text-xs text-[#737D76]
           "
         >
-          <Link to="/shop" className="hover:underline">
-            Home
-          </Link>
-
-          <span>/</span>
-
           <Link
-            to="/account"
+            to={configuration.homePath}
             className="hover:underline"
           >
-            My Account
+            {configuration.homeLabel}
           </Link>
 
-          <span>/</span>
+          <span aria-hidden="true">/</span>
 
-          <span className="font-medium text-[#1F483A]">
+          {configuration.parentPath && (
+            <>
+              <Link
+                to={configuration.parentPath}
+                className="hover:underline"
+              >
+                {configuration.parentLabel}
+              </Link>
+
+              <span aria-hidden="true">/</span>
+            </>
+          )}
+
+          <span
+            aria-current="page"
+            className="font-medium text-[#1F483A]"
+          >
             Notifications
           </span>
         </nav>
@@ -791,39 +853,61 @@ export default function Notifications() {
         <header
           className="
             mb-7 flex flex-col justify-between
-            gap-4 sm:flex-row sm:items-center
+            gap-4 xl:flex-row xl:items-center
           "
         >
           <div>
             <h1
-              className="
-                font-serif text-3xl font-semibold
-                text-[#1D392F] sm:text-4xl
-              "
+              className={`
+                font-semibold text-[#1D392F]
+                ${configuration.headingStyle}
+              `}
             >
-              Notifications
+              {configuration.title}
             </h1>
 
-            <p className="mt-2 text-sm text-[#737D76]">
-              Stay updated with your orders,
-              payments and reviews.
+            <p
+              className="
+                mt-2 max-w-2xl
+                text-sm leading-relaxed
+                text-[#737D76]
+              "
+            >
+              {configuration.description}
             </p>
           </div>
 
-          <button
-            type="button"
-            onClick={invalidateNotifications}
-            disabled={refreshing || !online}
-            className={SECONDARY_BUTTON}
+          <div
+            className="
+              flex flex-wrap items-center gap-3
+            "
           >
-            <RefreshCw
-              size={17}
-              className={
-                refreshing ? "animate-spin" : ""
-              }
-            />
-            Refresh
-          </button>
+            {role === "admin" && (
+              <Link
+                to={configuration.settingsPath}
+                className={SECONDARY_BUTTON}
+              >
+                <Settings size={17} />
+
+                Notification preferences
+              </Link>
+            )}
+
+            <button
+              type="button"
+              onClick={invalidateNotifications}
+              disabled={refreshing || !online}
+              className={SECONDARY_BUTTON}
+            >
+              <RefreshCw
+                size={17}
+                className={
+                  refreshing ? "animate-spin" : ""
+                }
+              />
+              Refresh
+            </button>
+          </div>
         </header>
 
         {!online && (
@@ -947,7 +1031,7 @@ export default function Notifications() {
             <FilterSelect
               label="Category"
               value={category}
-              options={NOTIFICATION_CATEGORIES}
+              options={categories}
               onChange={(value) =>
                 updateFilter("category", value)
               }
@@ -1012,6 +1096,7 @@ export default function Notifications() {
                 <NotificationRow
                   key={notification._id}
                   notification={notification}
+                  role={role}
                   busy={isBusy || !online}
                   onOpen={handleOpen}
                   onRead={markAsRead}
@@ -1043,6 +1128,6 @@ export default function Notifications() {
         onClose={() => setDeleteTarget(null)}
         onConfirm={handleDelete}
       />
-    </main>
+    </PageContainer>
   );
 }
