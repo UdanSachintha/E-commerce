@@ -2,12 +2,12 @@ import dotenv from "dotenv";
 import mongoose from "mongoose";
 import app from "./app.js";
 import connectDB from "./config/db.js";
-import NotificationEvent from "./models/NotificationEvent.js";
-import Notification from "./models/Notification.js";
+import NotificationEvent from "./modules/notifications/models/NotificationEvent.js";
+import Notification from "./modules/notifications/models/Notification.js";
 import {
   startNotificationWorker,
   stopNotificationWorker,
-} from "./services/notificationEventService.js";
+} from "./modules/notifications/services/notificationEventService.js";
 
 dotenv.config();
 

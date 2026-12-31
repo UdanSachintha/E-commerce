@@ -2,12 +2,12 @@ import "dotenv/config";
 
 import mongoose from "mongoose";
 
-import Product from "../models/Product.js";
+import Product from "../modules/catalog/models/Product.js";
 
 import {
   lockProductRating,
   recalculateProductRating,
-} from "../services/reviewService.js";
+} from "../modules/reviews/services/reviewService.js";
 
 const APPLY_CHANGES =
   process.argv.includes("--apply");

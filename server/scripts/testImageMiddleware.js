@@ -9,7 +9,7 @@ import {
   uploadProductImages,
   processProductImages,
   handleUploadError,
-} from "../middleware/uploadMiddleware.js";
+} from "../modules/uploads/middleware/uploadMiddleware.js";
 
 
 // ==========================================

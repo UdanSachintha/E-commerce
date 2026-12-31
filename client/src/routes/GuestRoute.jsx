@@ -2,8 +2,8 @@
 import { Navigate, Outlet } from "react-router-dom";
 import { LoaderCircle } from "lucide-react";
 
-import useAuth from "../hooks/useAuth";
-import { getAuthRedirect } from "../utils/authRedirect";
+import useAuth from "../features/auth/hooks/useAuth";
+import { getAuthRedirect } from "../features/auth/utils/authRedirect";
 
 export default function GuestRoute({ children }) {
   const { user, loading } = useAuth();

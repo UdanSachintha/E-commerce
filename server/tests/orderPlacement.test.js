@@ -1,18 +1,20 @@
+import NotificationEvent from "../modules/notifications/models/NotificationEvent.js";
 import test from "node:test";
 import assert from "node:assert/strict";
 import mongoose from "mongoose";
-import Cart from "../models/Cart.js";
-import Product from "../models/Product.js";
-import Category from "../models/Category.js";
-import Address from "../models/Address.js";
-import StoreSettings from "../models/StoreSettings.js";
-import User from "../models/user.js";
-import Order from "../models/Order.js";
-import StockMovement from "../models/StockMovement.js";
-import { buildCheckoutData } from "../controllers/checkoutController.js";
-import { executeOrderPlacement } from "../controllers/orderPlacementController.js";
-import { executeOrderStatusUpdate, validateOrderStatusUpdate } from "../controllers/orderLifecycleController.js";
-import { generateCheckoutToken, generateIdempotencyKey } from "../utils/checkoutUtils.js";
+import Cart from "../modules/cart/models/Cart.js";
+import Product from "../modules/catalog/models/Product.js";
+import Category from "../modules/catalog/models/Category.js";
+import Address from "../modules/account/models/Address.js";
+import StoreSettings from "../modules/settings/models/StoreSettings.js";
+import User from "../modules/auth/models/user.js";
+import Order from "../modules/orders/models/Order.js";
+import StockMovement from "../modules/inventory/models/StockMovement.js";
+import { buildCheckoutData } from "../modules/checkout/services/checkoutService.js";
+import { executeOrderPlacement } from "../modules/orders/services/orderPlacementService.js";
+import { executeOrderStatusUpdate } from "../modules/orders/services/orderLifecycleService.js";
+import { validateOrderStatusUpdate } from "../modules/orders/controllers/orderLifecycleController.js";
+import { generateCheckoutToken, generateIdempotencyKey } from "../modules/checkout/utils/checkoutUtils.js";
 
 function query(data) {
   return {
@@ -64,9 +66,14 @@ test("COD checkout validates the order and stock movement and replays safely", a
   });
   t.mock.method(Product, "findOneAndUpdate", async () => product);
   t.mock.method(StockMovement, "create", async ([movement]) => {
-    await new StockMovement(movement).validate();
+    const document = new StockMovement(movement);
+    await document.validate();
     assert.equal(movement.type, "decrease");
     assert.equal(movement.newStock, 1);
+    return [document];
+  });
+  t.mock.method(NotificationEvent, "updateOne", async () => {
+    return { upsertedCount: 1 };
   });
   t.mock.method(Cart, "updateOne", async () => ({ modifiedCount: 1 }));
   const { snapshot } = await buildCheckoutData({

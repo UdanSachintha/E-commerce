@@ -1,15 +1,15 @@
 import { useEffect, useState, useRef } from "react";
 import { useNavigate, useLocation, NavLink, Link, Outlet } from "react-router-dom";
 import { Search, X, Heart, ShoppingBag, ChevronDown, Menu, House, ChevronRight, Truck, ShieldCheck, Headset, ArrowUp } from "lucide-react";
-import BrandLogo from "../components/common/BrandLogo";
-import AccountMenu from "../components/common/AccountMenu";
-import MegaMenu from "../components/common/MegaMenu";
-import { categories } from "../data/categories";
-import useScrollToTop from "../hooks/useScrollToTop";
-import useCart from "../hooks/useCart";
-import useWishlist from "../hooks/useWishlist";
+import BrandLogo from "../shared/components/BrandLogo";
+import AccountMenu from "../shared/components/AccountMenu";
+import MegaMenu from "../features/catalog/components/MegaMenu";
+import { categories } from "../features/catalog/data/categories";
+import useScrollToTop from "../shared/hooks/useScrollToTop";
+import useCart from "../features/cart/hooks/useCart";
+import useWishlist from "../features/wishlist/hooks/useWishlist";
 import NotificationBell from
-  "../components/common/NotificationBell";
+  "../features/notifications/components/NotificationBell";
 
 function ShopContainer({
   children,

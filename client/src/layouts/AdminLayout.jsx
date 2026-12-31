@@ -5,10 +5,10 @@ import { Outlet, useLocation } from
   "react-router-dom";
 
 import AdminSidebar from
-  "../components/admin/AdminSidebar";
+  "../features/admin/components/AdminSidebar";
 
 import AdminHeader from
-  "../components/admin/AdminHeader";
+  "../features/admin/components/AdminHeader";
 
 export default function AdminLayout() {
   const [collapsed, setCollapsed] =

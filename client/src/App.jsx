@@ -1,4 +1,4 @@
-
+﻿
 import {
   Routes,
   Route,
@@ -10,40 +10,40 @@ import PublicLayout from "./layouts/PublicLayout";
 import CustomerLayout from "./layouts/CustomerLayout";
 
 // Authentication pages
-import Login from "./pages/auth/Login";
-import Register from "./pages/auth/Register";
+import Login from "./features/auth/pages/Login";
+import Register from "./features/auth/pages/Register";
 // Customer pages
-import Home from "./pages/customer/Home";
-import Shop from "./pages/customer/Shop";
-import Account from "./pages/customer/Account";
-import Products from "./pages/customer/Products";
-import ProductDetails from "./pages/customer/ProductDetails";
-import Cart from "./pages/customer/Cart";
-import Checkout from "./pages/customer/checkout";
-import Wishlist from "./pages/customer/Wishlist";
+import Home from "./features/home/pages/Home";
+import Shop from "./features/catalog/pages/Shop";
+import Account from "./features/account/pages/Account";
+import Products from "./features/catalog/pages/Products";
+import ProductDetails from "./features/catalog/pages/ProductDetails";
+import Cart from "./features/cart/pages/Cart";
+import Checkout from "./features/checkout/pages/Checkout";
+import Wishlist from "./features/wishlist/pages/Wishlist";
 import OrderConfirmation from
-  "./pages/customer/OrderConfirmation";
-import Orders from "./pages/customer/Orders";
-import Notifications from "./pages/customer/Notifications";
+  "./features/orders/pages/OrderConfirmation";
+import Orders from "./features/orders/pages/Orders";
+import Notifications from "./features/notifications/pages/Notifications";
 
 import {
   NotificationProvider,
-} from "./context/NotificationContext";
+} from "./features/notifications/context/NotificationContext";
 
 // Admin pages
-import AdminDashboard from "./pages/admin/AdminDashboard";
+import AdminDashboard from "./features/admin/pages/AdminDashboard";
 import AdminAnalytics from
-  "./pages/admin/AdminAnalytics";
-import AdminProfile from "./pages/admin/AdminProfile";
-import AdminSettings from "./pages/admin/AdminSettings";
-import AdminCategories from "./pages/admin/AdminCategories";
-import AdminProducts from "./pages/admin/AdminProducts";
-import AdminProductForm from "./pages/admin/AdminProductForm";import AdminInventory from "./pages/admin/AdminInventory";
-import AdminOrders from "./pages/admin/AdminOrders";
-import AdminCustomers from "./pages/admin/AdminCustomers";
-import AdminReviews from "./pages/admin/AdminReviews";
+  "./features/analytics/pages/AdminAnalytics";
+import AdminProfile from "./features/account/pages/AdminProfile";
+import AdminSettings from "./features/settings/pages/AdminSettings";
+import AdminCategories from "./features/catalog/pages/AdminCategories";
+import AdminProducts from "./features/catalog/pages/AdminProducts";
+import AdminProductForm from "./features/catalog/pages/AdminProductForm";import AdminInventory from "./features/inventory/pages/AdminInventory";
+import AdminOrders from "./features/orders/pages/AdminOrders";
+import AdminCustomers from "./features/account/pages/AdminCustomers";
+import AdminReviews from "./features/reviews/pages/AdminReviews";
 import AdminNotifications from
-  "./pages/admin/AdminNotifications";
+  "./features/notifications/pages/AdminNotifications";
 
 // Route protection
 import ProtectedRoute from "./routes/ProtectedRoute";
@@ -53,7 +53,7 @@ import AdminLayout from
   "./layouts/AdminLayout";
 
 import AdminPlaceholder from
-  "./pages/admin/AdminPlaceholder";
+  "./features/admin/pages/AdminPlaceholder";
 
 import {
   Warehouse,
