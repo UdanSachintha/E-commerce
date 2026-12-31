@@ -1,12 +1,12 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import Cart from "../models/Cart.js";
-import Product from "../models/Product.js";
-import Category from "../models/Category.js";
-import Address from "../models/Address.js";
-import StoreSettings from "../models/StoreSettings.js";
-import { buildShippingQuote } from "../controllers/shippingController.js";
-import { calculateEstimatedDeliveryDate } from "../utils/shippingUtils.js";
+import Cart from "../modules/cart/models/Cart.js";
+import Product from "../modules/catalog/models/Product.js";
+import Category from "../modules/catalog/models/Category.js";
+import Address from "../modules/account/models/Address.js";
+import StoreSettings from "../modules/settings/models/StoreSettings.js";
+import { buildShippingQuote } from "../modules/shipping/services/shippingService.js";
+import { calculateEstimatedDeliveryDate } from "../modules/shipping/utils/shippingUtils.js";
 
 function query(data) {
   return { select() { return this; }, lean: async () => data };

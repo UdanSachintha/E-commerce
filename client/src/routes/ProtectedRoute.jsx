@@ -10,8 +10,8 @@ import {
   RefreshCw,
 } from "lucide-react";
 
-import useAuth from "../hooks/useAuth";
-import { getAuthRedirect } from "../utils/authRedirect";
+import useAuth from "../features/auth/hooks/useAuth";
+import { getAuthRedirect } from "../features/auth/utils/authRedirect";
 
 export default function ProtectedRoute({
   children,

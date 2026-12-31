@@ -1,6 +1,6 @@
 import { Link } from "react-router-dom";
 import { ArrowLeft, CheckCircle2, Sparkles } from "lucide-react";
-import BrandLogo from "../components/common/BrandLogo";
+import BrandLogo from "../shared/components/BrandLogo";
 import { motion, useReducedMotion } from "framer-motion";
 
 function AuthHeader() {

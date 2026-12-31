@@ -4,14 +4,14 @@ import { BrowserRouter } from "react-router-dom";
 import { Toaster } from "react-hot-toast";
 
 import App from "./App.jsx";
-import { AuthProvider } from "./context/Authcontext.jsx";
+import { AuthProvider } from "./features/auth/context/Authcontext.jsx";
 import {
   CartProvider,
-} from "./context/CartContext";
+} from "./features/cart/context/CartContext";
 
 import {
   WishlistProvider,
-} from "./context/WishlistContext";
+} from "./features/wishlist/context/WishlistContext";
 
 import "./index.css";
 

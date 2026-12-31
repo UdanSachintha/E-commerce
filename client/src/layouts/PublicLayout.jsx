@@ -1,15 +1,15 @@
 import { useEffect, useRef, useState } from "react";
 import { Link, useNavigate, useLocation, Outlet } from "react-router-dom";
 import { Search, Heart, ShoppingBag, ChevronDown, Menu, X, Mail, ArrowUp } from "lucide-react";
-import BrandLogo from "../components/common/BrandLogo";
-import MegaMenu from "../components/common/MegaMenu";
-import AccountMenu from "../components/common/AccountMenu";
-import useAuth from "../hooks/useAuth";
-import { getAuthRedirect } from "../utils/authRedirect";
-import { categories } from "../data/categories";
+import BrandLogo from "../shared/components/BrandLogo";
+import MegaMenu from "../features/catalog/components/MegaMenu";
+import AccountMenu from "../shared/components/AccountMenu";
+import useAuth from "../features/auth/hooks/useAuth";
+import { getAuthRedirect } from "../features/auth/utils/authRedirect";
+import { categories } from "../features/catalog/data/categories";
 import { FaFacebookF, FaInstagram } from "react-icons/fa6";
 import { motion, useReducedMotion } from "framer-motion";
-import { exploreLinks, companyLinks, supportLinks } from "../data/footerLinks";
+import { exploreLinks, companyLinks, supportLinks } from "../shared/data/footerLinks";
 
 function Navbar() {
   const [searchTerm, setSearchTerm] = useState("");

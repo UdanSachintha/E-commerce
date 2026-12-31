@@ -1,7 +1,7 @@
 import dotenv from "dotenv";
 import mongoose from "mongoose";
 
-import Category from "./models/Category.js";
+import Category from "./modules/catalog/models/Category.js";
 
 dotenv.config();
 

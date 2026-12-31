@@ -5,18 +5,18 @@ import dotenv from "dotenv";
 import cookieParser from "cookie-parser";
 import helmet from "helmet";
 
-import authRoutes from "./routes/authRoutes.js";
-import adminRoutes from "./routes/adminRoutes.js";
-import categoryRoutes from "./routes/categoryRoutes.js";
-import productRoutes from "./routes/productRoutes.js";
-import cartRoutes from "./routes/cartRoutes.js";
-import wishlistRoutes from "./routes/wishlistRoutes.js";
-import addressRoutes from "./routes/addressRoutes.js";
-import shippingRoutes from "./routes/shippingRoutes.js";
-import checkoutRoutes from "./routes/checkoutRoutes.js";
-import customerOrderRoutes from "./routes/customerOrderRoutes.js";
-import reviewRoutes from "./routes/reviewRoutes.js";
-import notificationRoutes from "./routes/notificationRoutes.js";
+import authRoutes from "./modules/auth/routes/authRoutes.js";
+import adminRoutes from "./modules/admin/routes/adminRoutes.js";
+import categoryRoutes from "./modules/catalog/routes/categoryRoutes.js";
+import productRoutes from "./modules/catalog/routes/productRoutes.js";
+import cartRoutes from "./modules/cart/routes/cartRoutes.js";
+import wishlistRoutes from "./modules/wishlist/routes/wishlistRoutes.js";
+import addressRoutes from "./modules/account/routes/addressRoutes.js";
+import shippingRoutes from "./modules/shipping/routes/shippingRoutes.js";
+import checkoutRoutes from "./modules/checkout/routes/checkoutRoutes.js";
+import customerOrderRoutes from "./modules/orders/routes/customerOrderRoutes.js";
+import reviewRoutes from "./modules/reviews/routes/reviewRoutes.js";
+import notificationRoutes from "./modules/notifications/routes/notificationRoutes.js";
 
 dotenv.config();
 
